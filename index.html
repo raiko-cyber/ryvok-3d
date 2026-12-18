@@ -55,7 +55,7 @@
     <h1>Рывок</h1>
     <p class="lead">3D-бегалка, где джойстик — ты сам: шагай, прыгай и приседай перед камерой.</p>
     <button class="who" id="whoBtn"><span class="ava" id="whoAva"></span><span><b id="whoName"></b><small>Сменить персонажа</small></span></button>
-    <div class="row" style="margin-top:0"><button class="pri" id="btnCam">Играть с камерой</button><button class="sec" id="btnKeys">Без камеры</button></div>
+    <div class="row" style="margin-top:0"><button class="pri" id="btnCam">Играть с камерой</button><button class="sec" id="btnParty">По очереди</button><button class="sec" id="btnKeys">Без камеры</button></div>
     <div class="row"><button class="ter" id="btnShop">Персонажи и миры</button><button class="ter" id="btnRew">Награды<i class="dot hidden" id="rewDot"></i></button></div>
     <details class="set">
       <summary>Настройки</summary>
@@ -146,6 +146,15 @@
     <div class="row"><button class="sec" id="btnMenu2">Закончить забег</button></div>
   </div>
 
+  <!-- КОНЕЦ ХОДА В РЕЖИМЕ «ПО ОЧЕРЕДИ» -->
+  <div class="card hidden" id="pTurn">
+    <h2 id="tTitle"></h2>
+    <div class="turn"><div class="ava" id="tAva"></div><div><div class="big-score" id="tScore">0</div><p class="best" id="tStats"></p></div></div>
+    <ol class="rank" id="tRank"></ol>
+    <div class="row"><button class="pri" id="btnNext">Следующий игрок</button><button class="sec" id="btnPartyEnd">Закончить</button></div>
+    <button class="link" id="btnPartyClear">Очистить таблицу</button>
+  </div>
+
   <!-- КОНЕЦ ЗАБЕГА -->
   <div class="card hidden" id="pOver">
     <h2 id="overTitle">Забег окончен</h2>
@@ -160,12 +169,12 @@
 </div>
 
 <div id="calibUI" class="hidden">
-  <h2>Встань по центру и замри</h2>
+  <h2 id="calibTitle">Встань по центру и замри</h2>
   <div id="calibHint">Отойди на 2–3 шага, чтобы было видно тебя от головы до колен</div>
   <div class="bar"><i id="calibBar"></i></div>
   <p class="privacy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Видео обрабатывается прямо на твоём устройстве. Оно никуда не отправляется и не записывается.</span></p>
 </div>
-<button id="calibSkip" class="hidden">Играть без камеры</button>
+<div id="calibBtns"><button id="camSwitch" class="hidden">Другая камера</button><button id="calibSkip" class="hidden">Играть без камеры</button></div>
 <div id="count" class="hidden"></div>
 <script type="module" src="/src/main.ts"></script>
 </body>

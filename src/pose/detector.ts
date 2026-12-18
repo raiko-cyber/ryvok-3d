@@ -1,10 +1,12 @@
 import type { PoseLandmarker } from '@mediapipe/tasks-vision';
 import type { Landmark } from './gestures';
 import type { LandmarkerFiles } from './landmarker';
+import { PlayerFocus } from './select';
 import type { FromWorker, ToWorker } from './worker';
 
 type Result = (lm: Landmark[] | null) => void;
-interface Backend { detect(video: HTMLVideoElement, t: number): Promise<Landmark[] | null> }
+type Frame = HTMLVideoElement | HTMLCanvasElement;
+interface Backend { detect(video: Frame, t: number): Promise<Landmark[] | null> }
 
 // Абсолютные адреса: воркер лежит в другой папке, относительные там сломались бы
 const url = (p: string) => new URL(p, document.baseURI).href;
@@ -29,7 +31,7 @@ class WorkerBackend implements Backend {
       w.postMessage({ type: 'init', files: files('module_internal') } satisfies ToWorker);
     });
   }
-  async detect(video: HTMLVideoElement, t: number) {
+  async detect(video: Frame, t: number) {
     const bitmap = await createImageBitmap(video);
     return new Promise<Landmark[] | null>((res) => {
       const timer = setTimeout(() => { this.resolve = null; res(null); }, 4000); // воркер завис — не блокируем цикл навсегда
@@ -46,10 +48,10 @@ class PageBackend implements Backend {
     const { createLandmarker } = await import('./landmarker');
     return new PageBackend(await createLandmarker(files('internal')));
   }
-  async detect(video: HTMLVideoElement, t: number): Promise<Landmark[] | null> {
+  async detect(video: Frame, t: number): Promise<Landmark[] | null> {
     // Распознавание занимает поток целиком: между кадрами даём странице отрисоваться и обработать ввод
     await new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
-    if (video.readyState < 2 || !video.videoWidth) return null; // камеру успели выключить
+    if (video instanceof HTMLVideoElement && (video.readyState < 2 || !video.videoWidth)) return null; // камеру успели выключить
     return (this.p.detectForVideo(video, t).landmarks[0] as Landmark[] | undefined) ?? null;
   }
 }
@@ -59,6 +61,8 @@ export class PoseDetector {
   onPose: Result = () => {};
   /** Распознанных кадров в секунду */
   fps = 0;
+  readonly focus = new PlayerFocus();
+  private mask: HTMLCanvasElement | null = null;
   private backend: Promise<Backend> | null = null;
   private loop = 0;
 
@@ -69,6 +73,18 @@ export class PoseDetector {
     return this.backend;
   }
 
+  /** Кадр для распознавания: при зрителях всё, кроме окна вокруг игрока, закрашено */
+  private frame(video: HTMLVideoElement, t: number): Frame {
+    const win = this.focus.window(t);
+    if (!win) return video;
+    const c = (this.mask ??= document.createElement('canvas')), w = video.videoWidth, h = video.videoHeight;
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const g = c.getContext('2d')!, x0 = Math.round(win[0] * w), dw = Math.round((win[1] - win[0]) * w);
+    g.fillStyle = '#808080'; g.fillRect(0, 0, w, h);
+    g.drawImage(video, x0, 0, dw, h, x0, 0, dw, h);
+    return c;
+  }
+
   async start(video: HTMLVideoElement) {
     const id = ++this.loop, backend = await this.load();
     let count = 0, since = performance.now(), seen = -1;
@@ -76,7 +92,7 @@ export class PoseDetector {
       if (document.hidden || video.readyState < 2 || video.currentTime === seen) { await new Promise((r) => setTimeout(r, document.hidden ? 200 : 6)); continue; }
       seen = video.currentTime;
       let lm: Landmark[] | null = null;
-      try { lm = await backend.detect(video, performance.now()); } catch (e) { console.warn('[поза]', e); await new Promise((r) => setTimeout(r, 100)); }
+      try { const t = performance.now(); lm = this.focus.accept(await backend.detect(this.frame(video, t), t), t); } catch (e) { console.warn('[поза]', e); await new Promise((r) => setTimeout(r, 100)); }
       if (id !== this.loop) return;
       count++;
       const now = performance.now();

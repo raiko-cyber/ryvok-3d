@@ -33,11 +33,16 @@ export class Camera {
   get active() { return !!this.stream?.active; }
   get aspect() { return (this.video.videoWidth || 4) / (this.video.videoHeight || 3); }
 
-  async open() {
+  /** Камеры устройства. Названия и полный список браузер отдаёт только после разрешения. */
+  async list() { try { return (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput'); } catch { return []; } }
+  get deviceId() { return this.stream?.getVideoTracks()[0]?.getSettings().deviceId ?? ''; }
+
+  /** deviceId — желаемая камера; если её нет, браузер возьмёт другую */
+  async open(deviceId = '') {
     if (this.active) return;
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) throw new CameraError('insecure');
     try {
-      const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } } });
+      const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { ...(deviceId ? { deviceId: { ideal: deviceId } } : { facingMode: 'user' }), width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } } });
       this.stream = s;
       s.getVideoTracks()[0]?.addEventListener('ended', () => { if (this.stream === s) { this.close(); this.onLost(); } });
       this.video.srcObject = s;

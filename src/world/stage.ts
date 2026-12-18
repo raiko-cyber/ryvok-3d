@@ -15,6 +15,8 @@ export interface CamTarget {
 }
 
 const MAX_DPR = 1.75;
+/** Больше пикселей не рисуем: на досках 4K со слабой видеокартой это главный тормоз */
+const MAX_PIXELS = 2_600_000;
 
 /** Рендерер, свет и камера. */
 export class Stage {
@@ -29,8 +31,12 @@ export class Stage {
   private shakeT = 0;
   private insetGoal = { x: 0, y: 0 };
   private inset = { x: 0, y: 0 };
-  private dpr = Math.min(MAX_DPR, window.devicePixelRatio || 1);
+  /** Множитель качества: снижается, если кадры долгие */
+  private quality = 1;
   private slow = 0;
+  private avg = 1 / 60;
+  private avgBefore = 0;
+  private capped = false;
   private frames = 0;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -62,7 +68,8 @@ export class Stage {
   private get baseFov() { return this.camera.aspect < 0.8 ? 72 : 60; }
 
   private resize() {
-    this.renderer.setPixelRatio(this.dpr);
+    const cap = Math.sqrt(MAX_PIXELS / (window.innerWidth * window.innerHeight));
+    this.renderer.setPixelRatio(Math.min(MAX_DPR, window.devicePixelRatio || 1, cap) * this.quality);
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
     this.camera.aspect = window.innerWidth / window.innerHeight;
     this.camera.fov = this.baseFov;
@@ -76,11 +83,15 @@ export class Stage {
   /** Если кадры стабильно долгие, снижаем разрешение, а в крайнем случае отключаем тени. */
   private adapt(dt: number) {
     if (++this.frames < 120 || dt >= 0.25) return; // первые секунды компилируются шейдеры; длинный кадр — вкладка была скрыта
+    if (this.capped) return;
+    this.avg += (dt - this.avg) * 0.03;
     this.slow = dt > 0.0215 ? this.slow + dt : Math.max(0, this.slow - dt * 1.5);
     if (this.slow < 2.5) return;
     this.slow = 0; this.frames = 0;
-    if (this.dpr > 1) { this.dpr = Math.max(1, this.dpr - 0.35); this.resize(); }
-    else if (this.dpr > 0.75) { this.dpr = 0.75; this.resize(); }
+    // Снизили чёткость, а быстрее не стало: кадры ограничивает браузер (например, ноутбук от батареи)
+    if (this.avgBefore && this.avg > this.avgBefore * 0.92) { this.capped = true; this.quality = 1; this.resize(); return; }
+    this.avgBefore = this.avg;
+    if (this.quality > 0.7) { this.quality *= 0.8; this.resize(); }
     else this.sun.castShadow = false;
   }
 

@@ -7,6 +7,7 @@ import type { CalibHint } from '../pose/gestures';
 import { ACHIEVEMENTS } from '../save/achievements';
 import { DAILY, dailyInfo } from '../save/daily';
 import { missionById, needsCamera } from '../save/missions';
+import { PartyTable, type Turn } from '../save/party';
 import type { SaveData } from '../save/store';
 import { fmtTime } from '../util';
 import { WORLDS } from '../world/worlds';
@@ -14,7 +15,7 @@ import { COIN, heartSVG, LOCK, medalSVG, POWER_ICON, worldSVG } from './icons';
 
 export const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-const PANELS = ['pMenu', 'pShop', 'pRew', 'pDaily', 'pLoad', 'pErr', 'pPause', 'pLost', 'pOver'] as const;
+const PANELS = ['pMenu', 'pShop', 'pRew', 'pDaily', 'pLoad', 'pErr', 'pPause', 'pLost', 'pOver', 'pTurn'] as const;
 export type Panel = (typeof PANELS)[number];
 
 const CALIB_TEXT: Record<CalibHint, string> = {
@@ -31,6 +32,7 @@ const CALIB_TEXT: Record<CalibHint, string> = {
 export interface Actions {
   playCamera(): void; playKeys(): void; openShop(): void; openRewards(): void;
   retryCamera(): void; resume(): void; recalibrate(): void; finish(): void; menu(): void; again(): void;
+  party(): void; nextTurn(): void; clearParty(): void; switchCamera(): void;
   pause(): void; toggleMute(): void; claim(): void; claimAndMenu(): void; install(): void;
   shopPick(i: number): void; shopStep(d: number): void; shopBuy(): void; shopWorld(id: string): void; shopTab(t: 'chars' | 'worlds'): void;
   settings(change: Partial<Pick<SaveData, 'diff' | 'quiet' | 'free' | 'music' | 'sfx'>>): void;
@@ -46,6 +48,7 @@ export class UI {
   bind(a: Actions, onTap: () => void) {
     const on = (ids: string, f: () => void) => { for (const id of ids.split(' ')) $(id).addEventListener('click', () => { onTap(); f(); }); };
     on('btnCam', a.playCamera); on('btnKeys btnErrKeys calibSkip btnLoadKeys', a.playKeys);
+    on('btnParty', a.party); on('btnNext', a.nextTurn); on('btnPartyEnd', a.menu); on('btnPartyClear', a.clearParty); on('camSwitch', a.switchCamera);
     on('btnShop whoBtn btnOverShop', a.openShop); on('btnRew', a.openRewards);
     on('btnErrRetry', a.retryCamera); on('btnResume', a.resume); on('btnRecal', a.recalibrate);
     on('btnMenu1 btnMenu2', a.finish); on('btnMenu3 shopBack rewBack', a.menu); on('btnAgain', a.again);
@@ -121,14 +124,17 @@ export class UI {
     if (sig !== this.powerSig) { this.powerSig = sig; $('pus').innerHTML = list.map(([k]) => `<div class="pu" data-k="${k}">${POWER_ICON[k]}<i></i></div>`).join(''); }
     for (const [k, f] of list) $('pus').querySelector<HTMLElement>(`[data-k=${k}] i`)!.style.width = Math.round(f * 100) + '%';
   }
-  hearts(r: Run) { $('hearts').innerHTML = r.opts.free ? '<span class="sub">режим тренировки</span>' : [0, 1, 2].map((i) => heartSVG(i < r.lives)).join(''); }
+  hearts(r: Run) { this.cache.delete('clock'); $('hearts').innerHTML = r.opts.free ? '<span class="sub">режим тренировки</span>' : [0, 1, 2].map((i) => heartSVG(i < r.lives)).join(''); }
   playing(on: boolean, camera: boolean) { this.toggle('hud', on); this.toggle('stats', on && camera); this.toggle('top', false); }
+  /** Обратный отсчёт хода вместо сердечек */
+  clock(left: number) { const t = `<span class="clock ${left <= 10 ? 'hurry' : ''}">${fmtTime(Math.ceil(left))}</span>`; if (this.cache.get('clock') !== t) { this.cache.set('clock', t); $('hearts').innerHTML = t; } }
   flash() { const f = $('flash'); f.classList.add('on'); setTimeout(() => f.classList.remove('on'), 60); }
   count(n: number | null) { this.toggle('count', n !== null); if (n !== null) $('count').textContent = String(n); }
 
   // ---------- камера ----------
   cam(mode: 'off' | 'big' | 'small') { this.toggle('cam', mode !== 'off'); $('cam').classList.toggle('big', mode === 'big'); }
-  calibration(on: boolean, canSkip = true) { this.toggle('calibUI', on); this.toggle('calibSkip', on && canSkip); }
+  calibTitle(t: string) { this.text('calibTitle', t); }
+  calibration(on: boolean, canSkip = true) { if (!on) this.toggle('camSwitch', false); this.toggle('calibUI', on); this.toggle('calibSkip', on && canSkip); }
   calibStatus(c: { hint: CalibHint; progress: number }) { this.text('calibHint', CALIB_TEXT[c.hint]); $('calibBar').style.width = Math.round(c.progress * 100) + '%'; }
   poseLabel(text: string, fps: number) { this.text('poseTxt', text); this.text('fps', fps ? fps + ' к/с' : ''); }
   loading(text: string) { $('loadTxt').textContent = text; }
@@ -173,6 +179,19 @@ export class UI {
     $('achs').innerHTML = ACHIEVEMENTS.map((a) => `<div class="ach ${s.ach[a.id] ? '' : 'off'}">${medalSVG(!!s.ach[a.id])}<div><b>${a.name}</b><span>${a.desc} · +${a.reward}</span></div></div>`).join('');
     $('totals').innerHTML = tiles([[t.jumps, 'прыжков'], [t.squats, 'приседаний'], [t.steps, 'шагов в сторону'], [(t.dist / 1000).toFixed(1).replace('.', ',') + ' км', 'дистанция'], [fmtTime(t.time), 'в движении'], [t.runs, 'забегов']]);
   }
+
+  // ---------- режим «По очереди» ----------
+  turn(table: PartyTable, t: Turn, place: number) {
+    const all = table.ranking;
+    $('tTitle').textContent = place === 1 && all.length > 1 ? `Игрок ${t.n} — новый лидер!` : `Игрок ${t.n}: ${place}-е место из ${all.length}`;
+    $('tAva').innerHTML = avatarSVG(charById(t.char)); $('tScore').textContent = String(t.score);
+    $('tStats').textContent = `прыжки ${t.jumps} · приседы ${t.squats} · шаги ${t.steps}`;
+    const rows = all.slice(0, 5).map((x, i) => [x, i + 1] as const);
+    if (place > 5) rows[4] = [t, place];
+    $('tRank').innerHTML = rows.map(([x, p]) => `<li class="${x === t ? 'me' : ''}"><i>${p}</i><span class="ava">${avatarSVG(charById(x.char))}</span>Игрок ${x.n}<b>${x.score}</b></li>`).join('');
+    this.show('pTurn');
+  }
+  nextIn(s: number) { this.text('btnNext', `Следующий игрок · ${s}`); }
 
   // ---------- конец забега ----------
   over(r: Run, s: SaveData, earned: number, record: boolean) {

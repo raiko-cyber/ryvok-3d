@@ -10,6 +10,7 @@ import { install, setupPwa } from '../pwa/register';
 import { addTotals, unlockAchievements } from '../save/achievements';
 import { claimDaily, dailyInfo } from '../save/daily';
 import { completedMissions, refillMissions } from '../save/missions';
+import { PARTY_SECONDS, PartyTable } from '../save/party';
 import { takeCharacter, takeWorld } from '../save/shop';
 import type { SaveStore } from '../save/store';
 import { $, UI } from '../ui/ui';
@@ -29,6 +30,9 @@ const IDLE: readonly State[] = ['shop', 'calib', 'count', 'loading', 'error', 'b
 const SCROLLING: readonly State[] = ['menu', 'over', 'rewards', 'daily'];
 const COUNT_MS = 800;
 const LOST_MS = 1500;
+/** «По очереди»: пауза между игроками и сколько ждать того, кто ушёл посреди хода */
+const NEXT_SECONDS = 12;
+const GONE_MS = 10_000;
 
 /** Связывает всё вместе: экраны, забег, камеру, звук и сохранение. */
 export class App {
@@ -36,6 +40,11 @@ export class App {
   run: Run;
   readonly gestures = new GestureTracker();
   private camera = false; // управление телом или клавишами
+  /** Режим «По очереди» для доски и мероприятий */
+  private party = false;
+  private table: PartyTable;
+  turnSeconds = PARTY_SECONDS;
+  private nextTimer = 0;
   private stage: Stage;
   private player: Player;
   private track: TrackView;
@@ -56,6 +65,7 @@ export class App {
   constructor(private store: SaveStore) {
     const s = store.data;
     refillMissions(s); store.commit();
+    this.table = new PartyTable(store.storage, dateKey(new Date()));
     this.audio = new GameAudio(s);
     this.stage = new Stage($<HTMLCanvasElement>('game'));
     this.stage.setWorld(s.world);
@@ -80,11 +90,14 @@ export class App {
   private bind() {
     const { ui } = this;
     ui.bind({
-      playCamera: () => void this.startCamera(), retryCamera: () => void this.startCamera(),
+      playCamera: () => { this.party = false; void this.startCamera(); },
+      party: () => this.startParty(), nextTurn: () => this.nextTurn(), switchCamera: () => void this.switchCamera(),
+      clearParty: () => { this.table.clear(); this.toMenu(); },
+      retryCamera: () => void this.startCamera(),
       playKeys: () => { this.closeCamera(); this.camera = false; this.beginRun(); },
       openShop: () => this.openShop(), openRewards: () => this.openRewards(),
       resume: () => this.resume(), recalibrate: () => this.calibrate(false),
-      finish: () => (this.run.active ? this.gameOver() : this.toMenu()),
+      finish: () => (!this.run.active ? this.toMenu() : this.party ? this.endTurn() : this.gameOver()),
       menu: () => this.toMenu(), again: () => this.again(), pause: () => this.pause(),
       toggleMute: () => { this.s.mute = !this.s.mute; this.settingsChanged(); },
       settings: (c) => { Object.assign(this.s, c); this.settingsChanged(); },
@@ -125,7 +138,7 @@ export class App {
 
   // ==================== экраны ====================
   private toMenu() {
-    this.stopCount(); this.finalize(); this.closeCamera();
+    this.stopCount(); this.finalize(); this.closeCamera(); this.party = false;
     this.state = 'menu';
     this.run = this.newRun();
     this.player.setCharacter(this.s.char);
@@ -135,7 +148,7 @@ export class App {
     this.updateInset();
   }
   private openShop() {
-    this.closeCamera(); this.run = this.newRun();
+    this.closeCamera(); this.party = false; this.run = this.newRun();
     this.state = 'shop'; this.shopTab = 'chars'; this.shopIdx = CHARS.findIndex((c) => c.id === this.s.char);
     this.ui.toggle('top', true); this.ui.show('pShop', 'left', false); this.renderShop();
   }
@@ -171,7 +184,7 @@ export class App {
     this.camera = true; this.state = 'loading';
     this.updateInset(); this.ui.toggle('top', false); this.ui.show('pLoad');
     this.ui.loading('Разреши доступ к камере во всплывающем окне браузера.');
-    try { await this.cam.open(); } catch (e) { if (!stale()) this.fail(cameraErrorText(e)); return; }
+    try { await this.cam.open(this.s.camera); } catch (e) { if (!stale()) this.fail(cameraErrorText(e)); return; }
     if (stale()) { if (!this.camera) this.cam.close(); return; }
     $('camBox').style.aspectRatio = String(this.cam.aspect);
     this.ui.loading('Загружаю распознавание движений (около 20 МБ, только в первый раз)…');
@@ -181,8 +194,17 @@ export class App {
       return;
     }
     if (stale()) return;
+    this.detector.focus.crowd = this.party;
     void this.detector.start(this.cam.video);
     this.calibrate(true);
+  }
+  /** Перебирает подключённые камеры: у доски их часто несколько. Выбор запоминается. */
+  private async switchCamera() {
+    const list = await this.cam.list(), i = list.findIndex((d) => d.deviceId === this.cam.deviceId);
+    if (list.length < 2) return;
+    this.s.camera = list[(i + 1) % list.length]!.deviceId; this.store.commit();
+    this.detector.stop(); this.cam.close();
+    await this.startCamera();
   }
   private closeCamera() {
     this.camAttempt++; this.detector.stop(); this.cam.close();
@@ -192,10 +214,13 @@ export class App {
   }
   private calibrate(fresh: boolean) {
     this.stopCount();
-    if (fresh) { this.finalize(); this.run = this.newRun(); this.player.setCharacter(this.s.char); }
+    if (fresh) { this.finalize(); this.run = this.newRun(); this.player.setCharacter(this.hero); }
+    this.detector.focus.reset();
+    this.ui.calibTitle(this.party && fresh ? `Игрок ${this.table.nextNumber}: встань по центру и замри` : 'Встань по центру и замри');
     this.state = 'calib';
     this.gestures.startCalibration();
     this.ui.show(null); this.ui.playing(false, true); this.ui.cam('big'); this.ui.calibration(true, fresh);
+    void this.cam.list().then((l) => { if (this.state === 'calib') this.ui.toggle('camSwitch', l.length > 1); });
     this.ui.calibStatus(this.gestures.calib);
     this.audio.mood(false, true); this.updateInset(); void this.keepAwake();
   }
@@ -213,7 +238,7 @@ export class App {
   }
   private onGesture(e: GestureEvent) {
     const play = this.state === 'play';
-    if (e.type === 'calibrated') { this.audio.sfx.reward(); this.ui.calibration(false); this.run.setLane(1, false); this.countdown(); }
+    if (e.type === 'calibrated') { this.detector.focus.locked = true; this.audio.sfx.reward(); this.ui.calibration(false); this.run.setLane(1, false); this.countdown(); }
     else if (e.type === 'lane') { if (play || this.state === 'count') this.run.setLane(e.lane, play); }
     else if (e.type === 'duck') this.run.duck(e.on, play);
     else if (!play) return;
@@ -226,6 +251,7 @@ export class App {
     if (this.state === 'play' && now - g.lastSeen > LOST_MS) {
       this.state = 'lost'; this.run.duck(false, false); this.audio.mood(true, true); this.ui.show('pLost');
     } else if (this.state === 'lost' && g.seenSince && now - g.lastSeen < 400 && now - g.seenSince > 900) this.resume();
+    else if (this.state === 'lost' && this.party && now - g.lastSeen > GONE_MS) this.endTurn();
   }
   /** Экран телефона не должен гаснуть, пока игрок стоит в двух метрах от него */
   private async keepAwake() {
@@ -234,17 +260,44 @@ export class App {
   }
 
   // ==================== забег ====================
+  /** В режиме «По очереди» каждый следующий играет новым персонажем */
+  private get hero() { return this.party ? CHARS[(this.table.nextNumber - 1) % CHARS.length]!.id : this.s.char; }
   private newRun() {
-    const s = this.s, r = new Run({ diff: s.diff, free: s.free, quiet: s.quiet, camera: this.camera });
+    const s = this.s, r = new Run({ diff: this.party ? 'easy' : s.diff, free: this.party || s.free, quiet: s.quiet, camera: this.camera });
     r.onEvent = (e) => this.onRun(e);
     this.walletAtStart = s.coins;
     return r;
   }
   private beginRun() {
-    this.finalize(); this.run = this.newRun(); this.player.setCharacter(this.s.char);
+    this.finalize(); this.run = this.newRun(); this.player.setCharacter(this.hero);
     if (this.camera) { this.gestures.relax(performance.now(), 3 * COUNT_MS); this.run.setLane(this.gestures.zone, false); }
     this.countdown();
   }
+  // ---------- режим «По очереди» ----------
+  private startParty() {
+    this.party = true;
+    void document.documentElement.requestFullscreen?.().catch(() => {});
+    void this.startCamera();
+  }
+  private endTurn() {
+    const { run } = this, { jumps, squats, steps } = run.stats;
+    const turn = { n: this.table.nextNumber, char: this.player.id, score: run.score, jumps, squats, steps };
+    this.stopCount(); this.state = 'over'; run.active = false; run.duck(false, false);
+    const place = this.table.add(turn);
+    this.audio.mood(false); if (place === 1) this.audio.sfx.reward(); else this.audio.sfx.over();
+    this.ui.playing(false, this.camera); this.ui.cam('off'); this.ui.turn(this.table, turn, place);
+    let left = NEXT_SECONDS;
+    this.ui.nextIn(left);
+    this.nextTimer = window.setInterval(() => { if (--left > 0) this.ui.nextIn(left); else this.nextTurn(); }, 1000);
+  }
+  /** Камера не выключается между игроками: следующему достаточно встать в кадр */
+  private nextTurn() {
+    clearInterval(this.nextTimer);
+    if (!this.camera) this.beginRun();
+    else if (this.cam.active) this.calibrate(true);
+    else void this.startCamera();
+  }
+
   private again() {
     if (!this.camera) this.beginRun();
     else if (this.cam.active && this.gestures.calibrated) this.beginRun();
@@ -258,7 +311,7 @@ export class App {
     }
     this.countdown();
   }
-  private stopCount() { clearInterval(this.countTimer); this.ui.count(null); }
+  private stopCount() { clearInterval(this.countTimer); clearInterval(this.nextTimer); this.ui.count(null); }
   private countdown() {
     this.stopCount(); this.state = 'count';
     this.ui.show(null); this.ui.playing(true, this.camera); this.ui.hud(this.run); this.ui.hearts(this.run);
@@ -300,6 +353,7 @@ export class App {
 
   private checkGoals() {
     const { run, s } = this;
+    if (this.party) return; // чужие ходы не меняют личный прогресс
     for (const m of completedMissions(s, run.stats, this.camera, run.done)) {
       run.done.push(m.id); run.bonus += m.reward; s.coins += m.reward;
       this.audio.sfx.reward(); this.ui.banner(medalSVG(true), 'Задание выполнено', m.text, m.reward); this.store.commit();
@@ -317,6 +371,7 @@ export class App {
   private finalize() {
     const { run, s } = this;
     if (!run.active) return;
+    if (this.party) { run.active = false; return; }
     this.checkGoals();
     s.totals = { ...addTotals(s.totals, run.stats, this.camera), runs: s.totals.runs + 1 };
     run.active = false;
@@ -358,7 +413,8 @@ export class App {
     this.stage.render(real, dz, time, { px: run.x, ducking: run.ducking, shop, boost: state === 'play' ? run.speed - run.D.base : 0 });
 
     this.hudClock += dt;
-    if (this.hudClock > 0.1) { this.hudClock = 0; if (this.state === 'play') { this.ui.hud(run); this.checkGoals(); } }
+    if (this.hudClock > 0.1) { this.hudClock = 0; if (this.state === 'play') { this.ui.hud(run); this.checkGoals(); if (this.party) this.ui.clock(this.turnSeconds - run.time); } }
+    if (this.party && this.state === 'play' && run.time >= this.turnSeconds) this.endTurn();
     this.watchPresence(performance.now());
   };
 }

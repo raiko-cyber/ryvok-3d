@@ -12,6 +12,8 @@ export interface SaveData {
   daily: { last: string; streak: number };
   music: boolean; sfx: boolean; mute: boolean;
   quiet: boolean; free: boolean; diff: Difficulty;
+  /** Последняя выбранная камера */
+  camera: string;
 }
 
 export const SAVE_KEY = 'ryvok3d-save';
@@ -20,7 +22,7 @@ export const defaults = (): SaveData => ({
   coins: 0, best: 0, owned: ['aya'], char: 'aya', worlds: ['canyon'], world: 'canyon', missions: [], ach: {},
   totals: { runs: 0, jumps: 0, squats: 0, steps: 0, dist: 0, coins: 0, time: 0 },
   daily: { last: '', streak: 0 },
-  music: true, sfx: true, mute: false, quiet: false, free: false, diff: 'norm',
+  music: true, sfx: true, mute: false, quiet: false, free: false, diff: 'norm', camera: '',
 });
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -50,6 +52,7 @@ export function sanitize(raw: unknown): SaveData {
     music: bool(raw.music, d.music), sfx: bool(raw.sfx, d.sfx), mute: bool(raw.mute, d.mute),
     quiet: bool(raw.quiet, d.quiet), free: bool(raw.free, d.free),
     diff: raw.diff === 'easy' || raw.diff === 'hot' ? raw.diff : 'norm',
+    camera: typeof raw.camera === 'string' ? raw.camera : '',
   };
 }
 
@@ -57,7 +60,7 @@ export type KeyValue = Pick<Storage, 'getItem' | 'setItem'>;
 
 export class SaveStore {
   readonly data: SaveData;
-  constructor(private storage: KeyValue | null) {
+  constructor(readonly storage: KeyValue | null) {
     let raw: unknown = null;
     try { raw = JSON.parse(storage?.getItem(SAVE_KEY) ?? 'null'); } catch { /* битый JSON — начинаем заново */ }
     this.data = sanitize(raw);
