@@ -1,0 +1,194 @@
+import type { Run } from '../game/run';
+import type { PowerKind } from '../game/spawner';
+import { MAGNET_TIME, X2_TIME, type Difficulty } from '../game/balance';
+import { avatarSVG } from '../player/avatar';
+import { charById, CHARS } from '../player/characters';
+import type { CalibHint } from '../pose/gestures';
+import { ACHIEVEMENTS } from '../save/achievements';
+import { DAILY, dailyInfo } from '../save/daily';
+import { missionById, needsCamera } from '../save/missions';
+import type { SaveData } from '../save/store';
+import { fmtTime } from '../util';
+import { WORLDS } from '../world/worlds';
+import { COIN, heartSVG, LOCK, medalSVG, POWER_ICON, worldSVG } from './icons';
+
+export const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+
+const PANELS = ['pMenu', 'pShop', 'pRew', 'pDaily', 'pLoad', 'pErr', 'pPause', 'pLost', 'pOver'] as const;
+export type Panel = (typeof PANELS)[number];
+
+const CALIB_TEXT: Record<CalibHint, string> = {
+  starting: 'Секунду, настраиваюсь…',
+  nobody: 'Не вижу тебя — встань перед камерой',
+  farther: 'Отойди дальше: нужны голова, плечи и бёдра',
+  closer: 'Подойди чуть ближе',
+  'center-right': 'Сдвинься правее, к центру кадра',
+  'center-left': 'Сдвинься левее, к центру кадра',
+  still: 'Стой ровно и замри',
+  hold: 'Отлично, замри…',
+};
+
+export interface Actions {
+  playCamera(): void; playKeys(): void; openShop(): void; openRewards(): void;
+  retryCamera(): void; resume(): void; recalibrate(): void; finish(): void; menu(): void; again(): void;
+  pause(): void; toggleMute(): void; claim(): void; claimAndMenu(): void; install(): void;
+  shopPick(i: number): void; shopStep(d: number): void; shopBuy(): void; shopWorld(id: string): void; shopTab(t: 'chars' | 'worlds'): void;
+  settings(change: Partial<Pick<SaveData, 'diff' | 'quiet' | 'free' | 'music' | 'sfx'>>): void;
+}
+
+/** Вся работа с DOM. Игровых решений не принимает: нажатия уходят в actions. */
+export class UI {
+  private cache = new Map<string, string>();
+  private bannerQueue: [string, string, string, number][] = [];
+  private bannerBusy = false;
+  private powerSig = '';
+
+  bind(a: Actions, onTap: () => void) {
+    const on = (ids: string, f: () => void) => { for (const id of ids.split(' ')) $(id).addEventListener('click', () => { onTap(); f(); }); };
+    on('btnCam', a.playCamera); on('btnKeys btnErrKeys calibSkip btnLoadKeys', a.playKeys);
+    on('btnShop whoBtn btnOverShop', a.openShop); on('btnRew', a.openRewards);
+    on('btnErrRetry', a.retryCamera); on('btnResume', a.resume); on('btnRecal', a.recalibrate);
+    on('btnMenu1 btnMenu2', a.finish); on('btnMenu3 shopBack rewBack', a.menu); on('btnAgain', a.again);
+    on('pauseBtn', a.pause); on('soundBtn', a.toggleMute); on('btnInstall', a.install);
+    on('claimBtn', a.claim); on('claimBtn2', a.claimAndMenu);
+    on('prevC', () => a.shopStep(-1)); on('nextC', () => a.shopStep(1)); on('cBuy', a.shopBuy);
+    on('tabChars', () => a.shopTab('chars')); on('tabWorlds', () => a.shopTab('worlds'));
+    const pickFrom = (id: string, sel: string, f: (b: HTMLElement) => void) => $(id).addEventListener('click', (e) => {
+      const b = (e.target as Element).closest<HTMLElement>(sel); if (b) { onTap(); f(b); }
+    });
+    pickFrom('avas', '[data-i]', (b) => a.shopPick(Number(b.dataset.i)));
+    pickFrom('worlds', '[data-w]', (b) => a.shopWorld(b.dataset.w!));
+    const check = (id: string, key: 'quiet' | 'free' | 'music' | 'sfx') => $(id).addEventListener('change', (e) => { a.settings({ [key]: (e.target as HTMLInputElement).checked }); onTap(); });
+    check('optQuiet', 'quiet'); check('optFree', 'free');
+    check('optMusic', 'music'); check('pauseMusic', 'music'); check('optSfx', 'sfx'); check('pauseSfx', 'sfx');
+    document.querySelectorAll<HTMLInputElement>('input[name=diff]').forEach((r) => r.addEventListener('change', () => { a.settings({ diff: r.value as Difficulty }); onTap(); }));
+  }
+
+  // ---------- общие ----------
+  toggle(id: string, visible: boolean) { $(id).classList.toggle('hidden', !visible); }
+
+  show(id: Panel | null, pos: 'center' | 'left' = 'center', shade = true) {
+    for (const p of PANELS) this.toggle(p, p === id);
+    $('ov').className = id ? `${pos === 'left' ? 'left' : ''} ${shade ? 'shade' : ''}` : 'hidden';
+    if (id) { $(id).scrollTop = 0; $('toast').classList.remove('on'); }
+  }
+  /** Насколько сдвинуть сцену, чтобы карточка не закрывала персонажа */
+  insetFor(id: Panel): { x: number; y: number } {
+    const r = $(id).getBoundingClientRect(), W = innerWidth, H = innerHeight;
+    if (r.width < W * 0.7) return { x: Math.min(r.right / 2, W * 0.3), y: 0 };
+    return { x: 0, y: -Math.min(r.height / 2, H * 0.32) };
+  }
+  toast(text: string) { const el = $('toast'); el.textContent = text; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); }
+
+  banner(icon: string, title: string, text: string, reward = 0) {
+    this.bannerQueue.push([icon, title, text, reward]);
+    if (!this.bannerBusy) this.nextBanner();
+  }
+  private nextBanner() {
+    const b = this.bannerQueue.shift();
+    this.bannerBusy = !!b;
+    if (!b) return;
+    $('bIcon').innerHTML = b[0]; $('bTitle').textContent = b[1]; $('bText').textContent = b[2]; $('bRew').innerHTML = b[3] ? `+${b[3]} ${COIN}` : '';
+    $('banner').classList.add('on');
+    setTimeout(() => { $('banner').classList.remove('on'); setTimeout(() => this.nextBanner(), 400); }, 2600);
+  }
+
+  meta(s: SaveData) {
+    const c = charById(s.char);
+    $('wallet').textContent = String(s.coins); $('bestMenu').textContent = String(s.best);
+    $('whoAva').innerHTML = $('hudAva').innerHTML = avatarSVG(c); $('whoName').textContent = c.name;
+    this.toggle('rewDot', dailyInfo(s).can);
+  }
+  settings(s: SaveData) {
+    document.querySelectorAll<HTMLInputElement>('input[name=diff]').forEach((r) => { r.checked = r.value === s.diff; });
+    const set = (id: string, v: boolean) => { $<HTMLInputElement>(id).checked = v; };
+    set('optQuiet', s.quiet); set('optFree', s.free);
+    set('optMusic', s.music); set('pauseMusic', s.music); set('optSfx', s.sfx); set('pauseSfx', s.sfx);
+    $('soundWave').style.opacity = s.mute ? '.15' : '1';
+    $('soundBtn').setAttribute('aria-pressed', String(!s.mute));
+  }
+
+  // ---------- забег ----------
+  private text(id: string, v: string) { if (this.cache.get(id) !== v) { this.cache.set(id, v); $(id).textContent = v; } }
+  hud(r: Run) {
+    this.text('score', String(r.score)); this.text('coins', String(r.coins)); this.text('dist', String(Math.floor(r.dist)));
+    this.text('sJ', String(r.stats.jumps)); this.text('sS', String(r.stats.squats)); this.text('sT', String(r.stats.steps)); this.text('sTime', fmtTime(r.stats.time));
+    const list: [PowerKind, number][] = [];
+    if (r.shield) list.push(['shield', 1]);
+    if (r.magnet > 0) list.push(['magnet', r.magnet / MAGNET_TIME]);
+    if (r.x2 > 0) list.push(['x2', r.x2 / X2_TIME]);
+    const sig = list.map((l) => l[0]).join();
+    if (sig !== this.powerSig) { this.powerSig = sig; $('pus').innerHTML = list.map(([k]) => `<div class="pu" data-k="${k}">${POWER_ICON[k]}<i></i></div>`).join(''); }
+    for (const [k, f] of list) $('pus').querySelector<HTMLElement>(`[data-k=${k}] i`)!.style.width = Math.round(f * 100) + '%';
+  }
+  hearts(r: Run) { $('hearts').innerHTML = r.opts.free ? '<span class="sub">режим тренировки</span>' : [0, 1, 2].map((i) => heartSVG(i < r.lives)).join(''); }
+  playing(on: boolean, camera: boolean) { this.toggle('hud', on); this.toggle('stats', on && camera); this.toggle('top', false); }
+  flash() { const f = $('flash'); f.classList.add('on'); setTimeout(() => f.classList.remove('on'), 60); }
+  count(n: number | null) { this.toggle('count', n !== null); if (n !== null) $('count').textContent = String(n); }
+
+  // ---------- камера ----------
+  cam(mode: 'off' | 'big' | 'small') { this.toggle('cam', mode !== 'off'); $('cam').classList.toggle('big', mode === 'big'); }
+  calibration(on: boolean, canSkip = true) { this.toggle('calibUI', on); this.toggle('calibSkip', on && canSkip); }
+  calibStatus(c: { hint: CalibHint; progress: number }) { this.text('calibHint', CALIB_TEXT[c.hint]); $('calibBar').style.width = Math.round(c.progress * 100) + '%'; }
+  poseLabel(text: string, fps: number) { this.text('poseTxt', text); this.text('fps', fps ? fps + ' к/с' : ''); }
+  loading(text: string) { $('loadTxt').textContent = text; }
+  error(text: string) { $('errTxt').textContent = text; this.show('pErr'); }
+
+  // ---------- магазин ----------
+  shop(s: SaveData, idx: number, tab: 'chars' | 'worlds') {
+    const c = CHARS[idx]!, own = s.owned.includes(c.id);
+    $('tabChars').classList.toggle('on', tab === 'chars'); $('tabWorlds').classList.toggle('on', tab === 'worlds');
+    this.toggle('shopChars', tab === 'chars'); this.toggle('shopWorlds', tab === 'worlds');
+    $('cName').textContent = c.name; $('cDesc').textContent = c.desc;
+    const btn = $<HTMLButtonElement>('cBuy');
+    if (own) { btn.textContent = s.char === c.id ? 'Выбран' : 'Выбрать'; btn.disabled = s.char === c.id; }
+    else { btn.innerHTML = s.coins >= c.price ? `Купить за ${c.price} ${COIN}` : `${c.price} ${COIN} — не хватает ${c.price - s.coins}`; btn.disabled = s.coins < c.price; }
+    $('avas').innerHTML = CHARS.map((x, i) => {
+      const o = s.owned.includes(x.id);
+      return `<button data-i="${i}" class="${i === idx ? 'on' : ''} ${o ? '' : 'lock'}" aria-label="${x.name}${o ? '' : `, ${x.price} монет`}">${avatarSVG(x)}${o ? '' : `<span class="lk">${LOCK}</span>`}</button>`;
+    }).join('');
+    $('worlds').innerHTML = WORLDS.map((w) => {
+      const o = s.worlds.includes(w.id), sel = s.world === w.id;
+      const note = sel ? 'Выбран' : o ? 'Нажми, чтобы выбрать' : `${COIN} ${w.price} — ${s.coins < w.price ? `не хватает ${w.price - s.coins}` : 'купить'}`;
+      return `<button class="world ${sel ? 'on' : ''}" data-w="${w.id}">${worldSVG(w)}<div><b>${w.name}</b><span>${note}</span></div></button>`;
+    }).join('');
+  }
+
+  // ---------- награды ----------
+  private days(s: SaveData) {
+    const d = dailyInfo(s), week = Math.floor((d.day - 1) / 7) * 7;
+    return DAILY.map((v, i) => {
+      const n = week + i + 1, got = d.can ? n < d.day : n <= d.day;
+      return `<div class="day ${got ? 'got' : ''} ${d.can && n === d.day ? 'now' : ''}">День ${i + 1}<b>${v}</b></div>`;
+    }).join('');
+  }
+  daily(s: SaveData) { $('days2').innerHTML = this.days(s); $('claimBtn2').innerHTML = `Забрать ${dailyInfo(s).reward} ${COIN}`; }
+  rewards(s: SaveData) {
+    const d = dailyInfo(s), t = s.totals;
+    $('days').innerHTML = this.days(s);
+    $<HTMLButtonElement>('claimBtn').disabled = !d.can;
+    $('claimBtn').innerHTML = d.can ? `Забрать ${d.reward} ${COIN}` : 'Уже получено сегодня';
+    $('missions').innerHTML = s.missions.map((id) => missionById(id)!).map((m) => `<div class="mis"><div class="t"><span>${m.text}</span><em>+${m.reward} ${COIN}</em></div><small>${needsCamera(m) ? 'нужна камера' : 'с камерой или без'}</small></div>`).join('');
+    $('achCount').textContent = `${ACHIEVEMENTS.filter((a) => s.ach[a.id]).length} из ${ACHIEVEMENTS.length}`;
+    $('achs').innerHTML = ACHIEVEMENTS.map((a) => `<div class="ach ${s.ach[a.id] ? '' : 'off'}">${medalSVG(!!s.ach[a.id])}<div><b>${a.name}</b><span>${a.desc} · +${a.reward}</span></div></div>`).join('');
+    $('totals').innerHTML = tiles([[t.jumps, 'прыжков'], [t.squats, 'приседаний'], [t.steps, 'шагов в сторону'], [(t.dist / 1000).toFixed(1).replace('.', ',') + ' км', 'дистанция'], [fmtTime(t.time), 'в движении'], [t.runs, 'забегов']]);
+  }
+
+  // ---------- конец забега ----------
+  over(r: Run, s: SaveData, earned: number, record: boolean) {
+    const t = r.stats, cam = r.opts.camera;
+    $('overTitle').textContent = record ? 'Новый рекорд!' : 'Забег окончен';
+    $('oScore').textContent = String(r.score);
+    $('oEarn').innerHTML = `+${earned} ${COIN}`;
+    $('oBest').textContent = `Рекорд: ${s.best} · сложность «${r.D.name}» · в кошельке ${s.coins}`;
+    const kcal = Math.round(t.jumps * 0.25 + t.squats * 0.35 + t.steps * 0.12 + (t.time / 60) * 3);
+    $('oGrid').style.gridTemplateColumns = cam ? 'repeat(auto-fit,minmax(140px,1fr))' : '';
+    $('oGrid').innerHTML = tiles(cam
+      ? [[t.jumps, r.opts.quiet ? 'руки вверх' : 'прыжков'], [t.squats, 'приседаний'], [t.steps, 'шагов в сторону'], [fmtTime(t.time), 'в движении'], ['≈ ' + kcal, 'ккал, примерно'], [Math.floor(r.dist) + ' м', `и ${r.coins} монет`]]
+      : [[Math.floor(r.dist) + ' м', 'пробежено'], [r.coins, 'монет'], [t.pu, 'бонусов'], [fmtTime(r.time), 'время']]);
+    $('oMis').innerHTML = r.done.length ? '<h3>Выполненные задания</h3>' + r.done.map((id) => missionById(id)!).map((m) => `<div class="mis"><div class="t"><span>${m.text}</span><em>+${m.reward} ${COIN}</em></div></div>`).join('') : '';
+    $('oNote').textContent = cam ? 'Калории — грубая оценка по числу движений и времени, не медицинский расчёт.' : 'Без камеры упражнения не засчитываются. Включи камеру, чтобы выполнять задания на прыжки и приседы.';
+    this.show('pOver');
+  }
+}
+const tiles = (list: [string | number, string][]) => list.map(([b, t]) => `<div class="tile"><b>${b}</b><span>${t}</span></div>`).join('');

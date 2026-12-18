@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Рывок 3D — игра-тренировка с камерой</title>
+<meta name="description" content="3D-раннер, где джойстик — ты сам: шагай в стороны, прыгай и приседай перед камерой.">
+<meta name="theme-color" content="#2a1e2e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Рывок 3D">
+<link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<link rel="manifest" href="./manifest.webmanifest">
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="boot"><div><h1>Рывок</h1><p id="bootTxt">Загружаю игру…</p><div class="spin"></div></div></div>
+
+<div id="hud" class="hidden">
+  <div class="hl">
+    <div class="ava" id="hudAva"></div>
+    <div>
+      <div id="score">0</div>
+      <div class="sub"><svg class="coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#ffc83d" stroke="#c98a12" stroke-width="2.4"/><path d="M12 7.5v9" stroke="#c98a12" stroke-width="2.6" stroke-linecap="round"/></svg><span id="coins">0</span> · <span id="dist">0</span> м</div>
+      <div id="hearts"></div>
+      <div id="pus"></div>
+    </div>
+  </div>
+  <div class="btns">
+    <button class="icon" id="soundBtn" aria-label="Звук вкл/выкл"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path id="soundWave" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+    <button class="icon" id="pauseBtn" aria-label="Пауза"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg></button>
+  </div>
+</div>
+<div id="top" class="hidden"><div class="pill"><svg class="coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#ffc83d" stroke="#c98a12" stroke-width="2.4"/><path d="M12 7.5v9" stroke="#c98a12" stroke-width="2.6" stroke-linecap="round"/></svg><span id="wallet">0</span></div></div>
+
+<div id="cam" class="hidden">
+  <div id="camBox"><video id="video" playsinline muted></video><canvas id="ovl"></canvas></div>
+  <div id="poseLbl"><span id="poseTxt">—</span><span id="fps"></span></div>
+</div>
+<div id="stats" class="hidden">
+  <div class="chip">Прыжки <b id="sJ">0</b></div>
+  <div class="chip">Приседы <b id="sS">0</b></div>
+  <div class="chip">Шаги <b id="sT">0</b></div>
+  <div class="chip"><b id="sTime">0:00</b></div>
+</div>
+<div id="toast"></div>
+<div id="banner"><span id="bIcon"></span><div><b id="bTitle"></b><span id="bText"></span></div><em id="bRew"></em></div>
+<div id="flash"></div>
+
+<div id="ov" class="hidden">
+  <!-- МЕНЮ -->
+  <div class="card menu hidden" id="pMenu">
+    <h1>Рывок</h1>
+    <p class="lead">3D-бегалка, где джойстик — ты сам: шагай, прыгай и приседай перед камерой.</p>
+    <button class="who" id="whoBtn"><span class="ava" id="whoAva"></span><span><b id="whoName"></b><small>Сменить персонажа</small></span></button>
+    <div class="row" style="margin-top:0"><button class="pri" id="btnCam">Играть с камерой</button><button class="sec" id="btnKeys">Без камеры</button></div>
+    <div class="row"><button class="ter" id="btnShop">Персонажи и миры</button><button class="ter" id="btnRew">Награды<i class="dot hidden" id="rewDot"></i></button></div>
+    <details class="set">
+      <summary>Настройки</summary>
+      <div class="seg" role="radiogroup" aria-label="Сложность">
+        <label><input type="radio" name="diff" value="easy">Разминка</label>
+        <label><input type="radio" name="diff" value="norm">Норм</label>
+        <label><input type="radio" name="diff" value="hot">Жарко</label>
+      </div>
+      <label class="tog"><input type="checkbox" id="optQuiet"><span>Тихий режим<small>вместо прыжка — обе руки вверх (если внизу соседи)</small></span></label>
+      <label class="tog"><input type="checkbox" id="optFree"><span>Без проигрыша<small>столкновения не отнимают жизни</small></span></label>
+      <label class="tog"><input type="checkbox" id="optMusic"><span>Музыка</span></label>
+      <label class="tog"><input type="checkbox" id="optSfx"><span>Звуки</span></label>
+      <button class="sec hidden" id="btnInstall" style="width:100%;margin-top:6px">Установить игру на устройство</button>
+    </details>
+    <p class="note">Рекорд: <b id="bestMenu">0</b>. Без камеры: <kbd>←</kbd><kbd>→</kbd> дорожка, <kbd>↑</kbd> прыжок, <kbd>↓</kbd> присед, на телефоне — свайпы.</p>
+    <p class="privacy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Видео обрабатывается прямо на твоём устройстве. Оно никуда не отправляется и не записывается.</span></p>
+  </div>
+
+  <!-- ПЕРСОНАЖИ И МИРЫ -->
+  <div class="card shop hidden" id="pShop">
+    <div class="tabs"><button id="tabChars" class="on">Персонажи</button><button id="tabWorlds">Миры</button></div>
+    <div id="shopChars">
+      <div class="pick">
+        <button class="round" id="prevC" aria-label="Предыдущий персонаж"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <div class="pname"><b id="cName"></b><span id="cDesc"></span></div>
+        <button class="round" id="nextC" aria-label="Следующий персонаж"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+      <div class="avas" id="avas"></div>
+      <div class="row" style="margin-top:0"><button class="pri" id="cBuy">Выбрать</button></div>
+    </div>
+    <div id="shopWorlds" class="hidden"><div class="worlds" id="worlds"></div></div>
+    <div class="row"><button class="sec" id="shopBack">Назад</button></div>
+  </div>
+
+  <!-- НАГРАДЫ -->
+  <div class="card hidden" id="pRew">
+    <h2>Награды</h2>
+    <h3>Ежедневный бонус</h3>
+    <div class="days" id="days"></div>
+    <div class="row"><button class="pri" id="claimBtn">Забрать</button></div>
+    <h3>Задания</h3>
+    <div id="missions"></div>
+    <p class="note" style="margin-top:0">Задания на прыжки, приседы и шаги засчитываются только с камерой.</p>
+    <h3>Достижения <span id="achCount" style="color:var(--mute);font-weight:600"></span></h3>
+    <div class="achs" id="achs"></div>
+    <h3>Всего за всё время</h3>
+    <div class="grid" id="totals"></div>
+    <div class="row"><button class="sec" id="rewBack">Назад</button></div>
+  </div>
+
+  <!-- ЕЖЕДНЕВНЫЙ БОНУС -->
+  <div class="card hidden" id="pDaily" style="width:min(480px,100%)">
+    <h2>Ежедневный бонус</h2>
+    <p>Заходи каждый день подряд — награда растёт.</p>
+    <div class="days" id="days2"></div>
+    <div class="row"><button class="pri" id="claimBtn2">Забрать</button></div>
+  </div>
+
+  <!-- ЗАГРУЗКА КАМЕРЫ -->
+  <div class="card hidden" id="pLoad">
+    <h2>Подключаю камеру</h2>
+    <div class="spin"></div>
+    <p id="loadTxt">Разреши доступ к камере во всплывающем окне браузера.</p>
+    <p class="privacy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Видео обрабатывается прямо на твоём устройстве. Оно никуда не отправляется и не записывается.</span></p>
+    <div class="row"><button class="sec" id="btnLoadKeys">Играть без камеры</button></div>
+  </div>
+
+  <!-- ОШИБКА -->
+  <div class="card hidden" id="pErr">
+    <h2>Не получилось</h2>
+    <p id="errTxt"></p>
+    <div class="row"><button class="pri" id="btnErrRetry">Попробовать снова</button><button class="sec" id="btnErrKeys">Играть без камеры</button></div>
+  </div>
+
+  <!-- ПАУЗА -->
+  <div class="card hidden" id="pPause" style="width:min(480px,100%)">
+    <h2>Пауза</h2>
+    <p>Отдышись. Продолжим после отсчёта.</p>
+    <label class="tog"><input type="checkbox" id="pauseMusic"><span>Музыка</span></label>
+    <label class="tog"><input type="checkbox" id="pauseSfx"><span>Звуки</span></label>
+    <div class="row"><button class="pri" id="btnResume">Продолжить</button><button class="sec" id="btnRecal">Перекалибровать</button><button class="sec" id="btnMenu1">Закончить забег</button></div>
+  </div>
+
+  <!-- ПОТЕРЯЛИ ИГРОКА -->
+  <div class="card hidden" id="pLost" style="width:min(480px,100%)">
+    <h2>Не вижу тебя</h2>
+    <p>Вернись в кадр так, чтобы были видны плечи и бёдра. Игра продолжится сама.</p>
+    <div class="row"><button class="sec" id="btnMenu2">Закончить забег</button></div>
+  </div>
+
+  <!-- КОНЕЦ ЗАБЕГА -->
+  <div class="card hidden" id="pOver">
+    <h2 id="overTitle">Забег окончен</h2>
+    <div class="big-score" id="oScore">0</div>
+    <div class="earn" id="oEarn"></div>
+    <p class="best" id="oBest"></p>
+    <div class="grid" id="oGrid"></div>
+    <div id="oMis"></div>
+    <p class="note" id="oNote"></p>
+    <div class="row"><button class="pri" id="btnAgain">Ещё забег</button><button class="sec" id="btnOverShop">Персонажи</button><button class="sec" id="btnMenu3">В меню</button></div>
+  </div>
+</div>
+
+<div id="calibUI" class="hidden">
+  <h2>Встань по центру и замри</h2>
+  <div id="calibHint">Отойди на 2–3 шага, чтобы было видно тебя от головы до колен</div>
+  <div class="bar"><i id="calibBar"></i></div>
+  <p class="privacy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Видео обрабатывается прямо на твоём устройстве. Оно никуда не отправляется и не записывается.</span></p>
+</div>
+<button id="calibSkip" class="hidden">Играть без камеры</button>
+<div id="count" class="hidden"></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

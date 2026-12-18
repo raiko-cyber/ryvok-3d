@@ -1,0 +1,118 @@
+import * as THREE from 'three';
+import { damp } from '../util';
+import { setMaxAnisotropy } from './materials';
+import { Scenery } from './scenery';
+import { worldById } from './worlds';
+
+export interface CamTarget {
+  /** Положение игрока по X */
+  px: number;
+  ducking: boolean;
+  /** Витрина магазина: камера стоит прямо перед персонажем */
+  shop: boolean;
+  /** Насколько скорость выше начальной, м/с */
+  boost: number;
+}
+
+const MAX_DPR = 1.75;
+
+/** Рендерер, свет и камера. */
+export class Stage {
+  readonly scene = new THREE.Scene();
+  readonly renderer: THREE.WebGLRenderer;
+  readonly camera = new THREE.PerspectiveCamera(60, 1, 0.1, 420);
+  private hemi = new THREE.HemisphereLight('#ffffff', '#886644', 0.78 * Math.PI);
+  private sun = new THREE.DirectionalLight('#fff1d6', Math.PI);
+  private scenery!: Scenery;
+  private pos = new THREE.Vector3(0, 3, 6.5);
+  private look = new THREE.Vector3(0, 1, -9);
+  private shakeT = 0;
+  private insetGoal = { x: 0, y: 0 };
+  private inset = { x: 0, y: 0 };
+  private dpr = Math.min(MAX_DPR, window.devicePixelRatio || 1);
+  private slow = 0;
+  private frames = 0;
+
+  constructor(canvas: HTMLCanvasElement) {
+    const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }));
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = THREE.PCFShadowMap;
+    setMaxAnisotropy(r.capabilities.getMaxAnisotropy());
+    const s = this.sun;
+    // Карта теней накрывает только участок рядом с игроком
+    s.castShadow = true; s.shadow.mapSize.set(1024, 1024);
+    Object.assign(s.shadow.camera, { left: -9, right: 9, top: 12, bottom: -14, near: 1, far: 50 });
+    s.shadow.bias = -0.0008; s.shadow.normalBias = 0.02;
+    this.scene.add(this.hemi, s, s.target);
+    this.resize();
+    window.addEventListener('resize', () => this.resize());
+  }
+
+  get worldId() { return this.scenery.def.id; }
+
+  setWorld(id: string) {
+    const W = worldById(id);
+    this.scenery?.dispose();
+    this.scenery = new Scenery(this.scene, W);
+    this.hemi.color.set(W.hemi[0]); this.hemi.groundColor.set(W.hemi[1]);
+    this.hemi.intensity = W.ambient * Math.PI;
+    this.sun.intensity = W.sun * Math.PI;
+  }
+
+  private get baseFov() { return this.camera.aspect < 0.8 ? 72 : 60; }
+
+  private resize() {
+    this.renderer.setPixelRatio(this.dpr);
+    this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+    this.camera.aspect = window.innerWidth / window.innerHeight;
+    this.camera.fov = this.baseFov;
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** Сдвигает центр картинки, чтобы карточка меню не закрывала персонажа (в пикселях). */
+  setInset(x: number, y: number) { this.insetGoal.x = x; this.insetGoal.y = y; }
+  shake() { this.shakeT = 0.45; }
+
+  /** Если кадры стабильно долгие, снижаем разрешение, а в крайнем случае отключаем тени. */
+  private adapt(dt: number) {
+    if (++this.frames < 120 || dt >= 0.25) return; // первые секунды компилируются шейдеры; длинный кадр — вкладка была скрыта
+    this.slow = dt > 0.0215 ? this.slow + dt : Math.max(0, this.slow - dt * 1.5);
+    if (this.slow < 2.5) return;
+    this.slow = 0; this.frames = 0;
+    if (this.dpr > 1) { this.dpr = Math.max(1, this.dpr - 0.35); this.resize(); }
+    else if (this.dpr > 0.75) { this.dpr = 0.75; this.resize(); }
+    else this.sun.castShadow = false;
+  }
+
+  render(dt: number, dz: number, time: number, t: CamTarget) {
+    this.adapt(dt);
+    const a = damp(5, dt), b = damp(7, dt);
+    const { pos, look, camera } = this;
+    if (t.shop) {
+      pos.lerp(v.set(0, 1.35, camera.aspect < 0.8 ? 5.9 : 4.3), a); look.lerp(v.set(0, 0.95, 0), b);
+    } else {
+      pos.lerp(v.set(t.px * 0.55, 3.1 - (t.ducking ? 0.35 : 0), 6.6), a);
+      look.lerp(v.set(t.px * 0.8, 1.05, -9), b);
+    }
+    this.scenery.update(dt, dz, time, pos.x);
+
+    this.shakeT = Math.max(0, this.shakeT - dt);
+    const j = this.shakeT, r = () => Math.random() * 2 - 1;
+    camera.position.set(pos.x + r() * j * 0.3, pos.y + r() * j * 0.2, pos.z);
+    camera.lookAt(look);
+
+    const fov = (t.shop ? 42 : this.baseFov) + (t.shop ? 0 : t.boost * 0.6);
+    camera.fov += (fov - camera.fov) * a;
+    this.inset.x += (this.insetGoal.x - this.inset.x) * a;
+    this.inset.y += (this.insetGoal.y - this.inset.y) * a;
+    const w = window.innerWidth, h = window.innerHeight;
+    if (Math.abs(this.inset.x) + Math.abs(this.inset.y) > 0.5) camera.setViewOffset(w, h, -this.inset.x, -this.inset.y, w, h);
+    else camera.clearViewOffset();
+    camera.updateProjectionMatrix();
+
+    this.sun.position.set(pos.x + 6, 14, 6);
+    this.sun.target.position.set(pos.x, 0, -3);
+    this.renderer.render(this.scene, camera);
+  }
+}
+const v = new THREE.Vector3();
