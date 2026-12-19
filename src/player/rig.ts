@@ -49,6 +49,7 @@ export function buildRig(c: Character): Rig {
   const hips = group(root, 0, 0.95);
   add(hips, cyl(0.188, 0.192, 0.22, 16), bottom).scale.z = 0.72;
   if (c.outfit === 'skirt') add(hips, cyl(0.185, 0.3, 0.26, 16), bottom, 0, -0.1).scale.z = 0.85;
+  folk(c, hips, add);
 
   const legSkin = c.shorts ? skin : bottom;
   const legs = [-1, 1].map((s) => {
@@ -67,14 +68,15 @@ export function buildRig(c: Character): Rig {
   add(chest, torso(), top, 0, 0.28).scale.z = 0.66;
   dress(c, chest, add, acc);
 
-  const sleeve = c.outfit === 'tank' || c.outfit === 'jersey' ? skin : top;
-  const forearm = c.outfit === 'hoodie' ? top : skin;
+  const sleeve = c.outfit === 'tank' || c.outfit === 'jersey' ? skin : c.outfit === 'kamzol' ? bottom : top;
+  const forearm = c.outfit === 'hoodie' || c.outfit === 'shapan' ? top : c.outfit === 'kamzol' ? bottom : skin;
   const arms = [-1, 1].map((s) => {
     const shoulder = group(chest, s * 0.26, 0.5);
     add(shoulder, ball(0.075, 10, 8), c.outfit === 'tank' ? skin : top);
     add(shoulder, capsule(0.06, 0.19), sleeve, 0, -0.15);
     const elbow = group(shoulder, 0, -0.3);
     add(elbow, capsule(0.048, 0.18), forearm, 0, -0.135);
+    if (c.outfit === 'shapan' || c.outfit === 'kamzol') add(elbow, cyl(0.06, 0.066, 0.045, 12), mat('#ffc83d'), 0, -0.23);
     add(elbow, ball(0.058, 10, 8), skin, 0, -0.3);
     return { shoulder, elbow };
   });
@@ -109,6 +111,37 @@ export function buildRig(c: Character): Rig {
 
 type Add = (p: THREE.Object3D, g: THREE.BufferGeometry, m: THREE.Material, x?: number, y?: number, z?: number) => THREE.Mesh;
 
+/** Орнамент «қошқар мүйіз» (бараний рог): две завитушки, нарисованные кодом */
+const horns = () => canvasTex(128, 128, (x) => {
+  x.strokeStyle = '#ffd35a'; x.lineWidth = 9; x.lineCap = 'round';
+  for (const s of [-1, 1]) {
+    x.beginPath(); x.moveTo(64, 116); x.bezierCurveTo(64, 66, 64 + s * 8, 22, 64 + s * 34, 22);
+    x.bezierCurveTo(64 + s * 60, 22, 64 + s * 60, 64, 64 + s * 38, 64); x.bezierCurveTo(64 + s * 24, 64, 64 + s * 24, 44, 64 + s * 37, 43); x.stroke();
+    x.beginPath(); x.moveTo(64, 104); x.quadraticCurveTo(64 + s * 22, 104, 64 + s * 26, 84); x.stroke();
+  }
+});
+let hornMat: THREE.Material | null = null;
+function ornament(chest: THREE.Group, add: Add) {
+  hornMat ??= new THREE.MeshStandardMaterial({ transparent: true, roughness: 0.6, map: horns() });
+  add(chest, shared('num', () => new THREE.PlaneGeometry(0.26, 0.26)), hornMat, 0, 0.33, 0.152).castShadow = false;
+}
+
+/** Низ национального костюма: платье с оборками или полы шапана с золотой каймой */
+function folk(c: Character, hips: THREE.Group, add: Add) {
+  const gold = mat('#ffc83d', { roughness: 0.5 });
+  const tier = (a: number, b: number, h: number, y: number, m: THREE.Material) => { add(hips, cyl(a, b, h, 20), m, 0, y).scale.z = 0.82; };
+  if (c.outfit === 'kamzol') {
+    const cloth = mat(c.bottom, { roughness: 0.85 });
+    tier(0.185, 0.27, 0.22, -0.1, mat(c.top, { roughness: 0.8 })); tier(0.272, 0.276, 0.025, -0.21, gold);
+    tier(0.235, 0.31, 0.17, -0.28, cloth); tier(0.27, 0.35, 0.13, -0.4, cloth); tier(0.352, 0.355, 0.022, -0.46, mat(c.top, { roughness: 0.8 }));
+  }
+  if (c.outfit === 'shapan') {
+    tier(0.2, 0.29, 0.36, -0.15, mat(c.top, { roughness: 0.8 })); tier(0.292, 0.297, 0.035, -0.325, gold);
+    tier(0.204, 0.206, 0.06, 0.05, mat('#7a3b1c', { roughness: 0.6 }));
+    add(hips, box(0.07, 0.06, 0.03), gold, 0, 0.05, -0.17);
+  }
+}
+
 function dress(c: Character, chest: THREE.Group, add: Add, acc: THREE.Material) {
   const cream = mat('#fff8ef');
   const ring = (y: number, m: THREE.Material) => { add(chest, cyl(0.222, 0.215, 0.06, 16), m, 0, y).scale.z = 0.67; };
@@ -129,6 +162,14 @@ function dress(c: Character, chest: THREE.Group, add: Add, acc: THREE.Material) 
     case 'hoodie': {
       const hood = add(chest, ball(0.15, 14, 10), mat(c.top, { roughness: 0.8 }), 0, 0.55, 0.12); hood.scale.set(1.15, 0.75, 0.7);
       add(chest, box(0.22, 0.12, 0.03), mat('#f0b52c', { roughness: 0.85 }), 0, 0.14, -0.13);
+      break;
+    }
+    case 'kamzol': case 'shapan': {
+      const gold = mat('#ffc83d', { roughness: 0.5 });
+      ornament(chest, add);
+      for (const s of [-1, 1]) add(chest, box(0.022, 0.4, 0.02), gold, s * 0.035, 0.27, -0.146).rotation.z = s * -0.08;
+      add(chest, cyl(0.1, 0.13, 0.05, 16), gold, 0, 0.555).scale.z = 0.75;
+      if (c.outfit === 'kamzol') for (let i = 0; i < 3; i++) add(chest, ball(0.016, 8, 6), cream, 0, 0.16 + i * 0.1, -0.152);
       break;
     }
     case 'metal': {
@@ -154,6 +195,15 @@ function hairdo(c: Character, head: THREE.Group, add: Add, group: (p: THREE.Obje
     add(tail, ball(0.06, 10, 8), hair); add(tail, cyl(0.055, 0.02, 0.32, 10), hair, 0, -0.16, 0.02);
     return tail;
   }
+  if (c.style === 'braids') {
+    scalp(Math.PI * 0.55, 0.45);
+    const tail = group(head, 0, 0.08, 0.13); tail.rotation.x = -0.5;
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 6; i++) add(tail, ball(0.036 - i * 0.002, 10, 8), hair, s * (0.075 + i * 0.004), -i * 0.056, 0.02);
+      add(tail, ball(0.028, 10, 8), mat('#ffc83d', { roughness: 0.5 }), s * 0.098, -0.345, 0.02);
+    }
+    return tail;
+  }
   if (c.style === 'short') scalp(Math.PI * 0.5, 0.35);
   if (c.style === 'puffs') { scalp(Math.PI * 0.5, 0.3); for (const s of [-1, 1]) add(head, ball(0.1, 14, 10), hair, s * 0.13, 0.27, 0.02); }
   if (c.style === 'mohawk') {
@@ -170,6 +220,22 @@ function headgear(c: Character, head: THREE.Group, add: Add, acc: THREE.Material
   if (c.acc === 'phones') {
     add(head, torus(0.185, 0.018, Math.PI), acc, 0, 0.12);
     for (const s of [-1, 1]) add(head, cyl(0.065, 0.065, 0.05, 14), acc, s * 0.18, 0.1).rotation.z = Math.PI / 2;
+  }
+  // тақия с пучком перьев филина — оберег, и высокий войлочный қалпақ
+  if (c.acc === 'taqiya') {
+    const gold = mat('#ffc83d', { roughness: 0.5 }), plume = mat('#fff8ef', { roughness: 0.9 });
+    add(head, cyl(0.15, 0.172, 0.11, 24), acc, 0, 0.25);
+    add(head, cyl(0.175, 0.177, 0.03, 24), gold, 0, 0.205);
+    add(head, ball(0.026, 10, 8), gold, 0, 0.315);
+    for (const s of [-1, 0, 1]) { const f = add(head, ball(0.034, 10, 8), plume, s * 0.035, 0.39 - Math.abs(s) * 0.015); f.scale.set(0.7, 2.1, 0.5); f.rotation.z = s * -0.35; }
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; add(head, ball(0.014, 8, 6), gold, Math.sin(a) * 0.165, 0.25, Math.cos(a) * 0.165); }
+  }
+  if (c.acc === 'qalpaq') {
+    const trim = mat('#23335c', { roughness: 0.8 });
+    add(head, cyl(0.05, 0.165, 0.25, 24), acc, 0, 0.35);
+    add(head, cyl(0.215, 0.175, 0.075, 24), trim, 0, 0.225); add(head, cyl(0.219, 0.216, 0.016, 24), mat('#ffc83d', { roughness: 0.5 }), 0, 0.262);
+    add(head, ball(0.03, 10, 8), trim, 0, 0.485);
+    for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + Math.PI / 4, b = add(head, box(0.012, 0.22, 0.012), trim, Math.sin(a) * 0.11, 0.36, Math.cos(a) * 0.11); b.rotation.set(-Math.cos(a) * 0.43, 0, Math.sin(a) * 0.43); }
   }
   if (c.acc === 'glasses') {
     for (const s of [-1, 1]) add(head, torus(0.042, 0.009), acc, s * 0.058, 0.13, -0.158);

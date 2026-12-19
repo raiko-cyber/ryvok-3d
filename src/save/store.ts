@@ -2,6 +2,7 @@ import { CHARS } from '../player/characters';
 import { ROUTES } from '../world/routes';
 import { WORLDS } from '../world/worlds';
 import type { Difficulty } from '../game/balance';
+import type { Lang } from '../i18n';
 import type { Gfx } from '../world/look';
 import type { TimeOfDay } from '../world/stage';
 
@@ -21,6 +22,8 @@ export interface SaveData {
   tod: TimeOfDay;
   /** Вибрация телефона при ударах, прыжках и бонусах */
   vibrate: boolean;
+  /** Язык интерфейса */
+  lang: Lang;
   /** Последняя выбранная камера */
   camera: string;
   /** Сколько раз пробежал каждый маршрут по настоящей улице до конца */
@@ -31,12 +34,14 @@ export const SAVE_KEY = 'ryvok3d-save';
 
 /** Бесплатные миры открыты всем сразу */
 const FREE = () => WORLDS.filter((w) => w.price === 0).map((w) => w.id);
+/** Бесплатные персонажи тоже */
+const FREE_CHARS = () => CHARS.filter((c) => c.price === 0).map((c) => c.id);
 
 export const defaults = (): SaveData => ({
-  coins: 0, best: 0, owned: ['aya'], char: 'aya', worlds: FREE(), world: 'city', missions: [], ach: {},
+  coins: 0, best: 0, owned: FREE_CHARS(), char: 'aya', worlds: FREE(), world: 'city', missions: [], ach: {},
   totals: { runs: 0, jumps: 0, squats: 0, steps: 0, dist: 0, coins: 0, time: 0 },
   daily: { last: '', streak: 0 },
-  music: true, sfx: true, mute: false, quiet: false, free: false, diff: 'norm', gfx: 'auto', tod: 'auto', vibrate: true, camera: '', routes: {},
+  music: true, sfx: true, mute: false, quiet: false, free: false, diff: 'norm', gfx: 'auto', tod: 'auto', vibrate: true, lang: 'ru', camera: '', routes: {},
 });
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -51,6 +56,7 @@ export function sanitize(raw: unknown): SaveData {
   const owned = strings(raw.owned).filter((id) => CHARS.some((c) => c.id === id));
   const worlds = strings(raw.worlds).filter((id) => WORLDS.some((w) => w.id === id));
   if (!owned.includes('aya')) owned.unshift('aya');
+  for (const id of FREE_CHARS()) if (!owned.includes(id)) owned.push(id);
   if (!worlds.includes('canyon')) worlds.unshift('canyon');
   // город появился позже: у старых сохранений открываем его и сразу показываем
   const seenCity = worlds.includes('city');
@@ -75,6 +81,7 @@ export function sanitize(raw: unknown): SaveData {
     gfx: raw.gfx === 'high' || raw.gfx === 'low' ? raw.gfx : 'auto',
     tod: raw.tod === 'day' || raw.tod === 'night' ? raw.tod : 'auto',
     vibrate: bool(raw.vibrate, d.vibrate),
+    lang: raw.lang === 'kk' ? 'kk' : 'ru',
     camera: typeof raw.camera === 'string' ? raw.camera : '',
     routes,
   };

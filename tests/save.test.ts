@@ -26,7 +26,7 @@ describe('хранилище', () => {
   });
   it('чинит отдельные поля, не теряя остальные', () => {
     const s = sanitize({ coins: -5, best: 'много', owned: ['max', 'max', 'чужой'], char: 'lina', worlds: 'snow', world: 'snow', totals: { squats: 10, jumps: NaN }, daily: null, diff: 'ад' });
-    expect(s).toMatchObject({ coins: 0, best: 0, owned: ['aya', 'max'], char: 'aya', worlds: WORLDS.filter((w) => w.price === 0).map((w) => w.id).sort((a, b) => (a === 'city' ? -1 : b === 'city' ? 1 : a === 'canyon' ? -1 : b === 'canyon' ? 1 : 0)), world: 'city', diff: 'norm', daily: { last: '', streak: 0 } });
+    expect(s).toMatchObject({ coins: 0, best: 0, owned: ['aya', 'max', 'aisulu', 'erlan'], char: 'aya', worlds: WORLDS.filter((w) => w.price === 0).map((w) => w.id).sort((a, b) => (a === 'city' ? -1 : b === 'city' ? 1 : a === 'canyon' ? -1 : b === 'canyon' ? 1 : 0)), world: 'city', diff: 'norm', daily: { last: '', streak: 0 } });
     expect(s.totals).toMatchObject({ squats: 10, jumps: 0 });
   });
   it('игра живёт без localStorage и при переполнении', () => {

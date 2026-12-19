@@ -40,7 +40,7 @@
     <button class="icon" id="pauseBtn" aria-label="Пауза"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg></button>
   </div>
 </div>
-<div id="top" class="hidden"><div class="pill"><svg class="coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#ffc83d" stroke="#c98a12" stroke-width="2.4"/><path d="M12 7.5v9" stroke="#c98a12" stroke-width="2.6" stroke-linecap="round"/></svg><span id="wallet">0</span></div></div>
+<div id="top" class="hidden"><button id="langBtn" lang="mul" aria-label="Қазақша / Русский"><span data-l="kk">Қаз</span><span data-l="ru">Рус</span></button><div class="pill"><svg class="coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#ffc83d" stroke="#c98a12" stroke-width="2.4"/><path d="M12 7.5v9" stroke="#c98a12" stroke-width="2.6" stroke-linecap="round"/></svg><span id="wallet">0</span></div></div>
 
 <div id="cam" class="hidden">
   <div id="camBox"><video id="video" playsinline muted></video><canvas id="ovl"></canvas></div>
@@ -78,6 +78,11 @@
   <!-- НАСТРОЙКИ -->
   <div class="card hidden" id="pSet" style="width:min(520px,100%)">
     <h2>Настройки</h2>
+    <h3>Язык</h3>
+    <div class="seg" role="radiogroup" aria-label="Язык">
+      <label lang="kk"><input type="radio" name="lang" value="kk">Қазақша</label>
+      <label lang="ru"><input type="radio" name="lang" value="ru">Русский</label>
+    </div>
     <h3>Графика</h3>
     <div class="seg" role="radiogroup" aria-label="Графика">
       <label><input type="radio" name="gfx" value="auto">Авто</label>

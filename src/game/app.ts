@@ -6,6 +6,7 @@ import { Camera, cameraErrorText } from '../pose/camera';
 import { PoseDetector } from '../pose/detector';
 import { GestureTracker, type GestureEvent, type Landmark } from '../pose/gestures';
 import { Preview } from '../pose/preview';
+import { setLang, tr, type Lang } from '../i18n';
 import { install, setupPwa } from '../pwa/register';
 import { addTotals, unlockAchievements } from '../save/achievements';
 import { claimDaily, dailyInfo } from '../save/daily';
@@ -107,6 +108,7 @@ export class App {
       menu: () => this.toMenu(), again: () => this.again(), pause: () => this.pause(),
       toggleMute: () => { this.s.mute = !this.s.mute; this.settingsChanged(); },
       settings: (c) => { Object.assign(this.s, c); this.settingsChanged(); },
+      language: (l) => this.setLanguage(l),
       claim: () => { this.claim(); ui.rewards(this.s); }, claimAndMenu: () => { this.claim(); this.toMenu(); },
       install: () => void install(),
       shopPick: (i) => { this.shopIdx = i; this.renderShop(); },
@@ -144,6 +146,11 @@ export class App {
     if (this.gfxShown !== this.s.gfx) { this.gfxShown = this.s.gfx; this.stage.setGfx(this.s.gfx); }
     this.stage.setTimeOfDay(this.s.tod);
   }
+  /** Язык переключают из меню и настроек, поэтому обновляем только их */
+  private setLanguage(l: Lang) {
+    this.s.lang = l; this.store.commit(); setLang(l);
+    this.ui.relabel(); this.ui.settings(this.s); this.ui.meta(this.s); this.ui.lobby(this.s);
+  }
   private gfxShown = '';
   private updateInset() {
     const p = this.state === 'menu' ? 'pMenu' : this.state === 'shop' ? 'pShop' : null;
@@ -173,12 +180,12 @@ export class App {
   private renderShop() { this.player.setCharacter(CHARS[this.shopIdx]!.id); this.ui.shop(this.s, this.shopIdx, this.shopTab); this.updateInset(); }
   private buyCharacter() {
     const c = CHARS[this.shopIdx]!, r = takeCharacter(this.s, c);
-    if (r.bought) { this.audio.sfx.buy(); this.fx.burst(0, 1.4, 0.4, 16); this.ui.banner(avatarSVG(c), `${c.name} в команде!`, 'Новый персонаж открыт'); }
+    if (r.bought) { this.audio.sfx.buy(); this.fx.burst(0, 1.4, 0.4, 16); this.ui.banner(avatarSVG(c), tr('{name} в команде!', { name: tr(c.name) }), 'Новый персонаж открыт'); }
     this.afterShop();
   }
   private buyWorld(id: string) {
     const w = worldById(id), r = takeWorld(this.s, w);
-    if (r.bought) { this.audio.sfx.buy(); this.ui.banner(medalSVG(true), `Мир «${w.name}» открыт`, 'Теперь можно бегать здесь'); }
+    if (r.bought) { this.audio.sfx.buy(); this.ui.banner(medalSVG(true), tr('Мир «{name}» открыт', { name: tr(w.name) }), 'Теперь можно бегать здесь'); }
     if (r.ok && this.stage.worldId !== w.id) this.stage.setWorld(w.id);
     this.afterShop();
   }
@@ -188,7 +195,7 @@ export class App {
     const d = claimDaily(this.s);
     if (!d) return;
     this.audio.sfx.reward();
-    this.ui.banner(medalSVG(true), `Ежедневный бонус: день ${((d.day - 1) % 7) + 1}`, 'Возвращайся завтра за следующим', d.reward);
+    this.ui.banner(medalSVG(true), tr('Ежедневный бонус: день {n}', { n: ((d.day - 1) % 7) + 1 }), 'Возвращайся завтра за следующим', d.reward);
     this.checkAchievements(); this.store.commit(); this.ui.meta(this.s);
   }
   private fail(text: string) {
@@ -234,7 +241,7 @@ export class App {
     this.stopCount();
     if (fresh) { this.finalize(); this.run = this.newRun(); this.player.setCharacter(this.hero); }
     this.detector.focus.reset();
-    this.ui.calibTitle(this.party && fresh ? `Игрок ${this.table.nextNumber}: встань по центру и замри` : 'Встань по центру и замри');
+    this.ui.calibTitle(this.party && fresh ? tr('Игрок {n}: встань по центру и замри', { n: this.table.nextNumber }) : tr('Встань по центру и замри'));
     this.state = 'calib';
     this.gestures.startCalibration();
     this.ui.show(null); this.ui.playing(false, true); this.ui.cam('big'); this.ui.calibration(true, fresh);
@@ -252,7 +259,7 @@ export class App {
     this.preview.draw(lm, g);
     if (g.calibrating) this.ui.calibStatus(g.calib);
     const pose = !g.seenSince ? 'не вижу тебя' : g.squatting ? 'присед' : g.jumping ? (g.quiet ? 'руки вверх' : 'прыжок') : 'стоишь';
-    this.ui.poseLabel(`${pose} · ${['слева', 'центр', 'справа'][g.zone]}`, this.detector.fps);
+    this.ui.poseLabel(`${tr(pose)} · ${tr(['слева', 'центр', 'справа'][g.zone]!)}`, this.detector.fps);
   }
   private onGesture(e: GestureEvent) {
     const play = this.state === 'play';
@@ -345,7 +352,7 @@ export class App {
       this.run.start();
       this.audio.mood(true); this.audio.sfx.go();
       if (first) this.ui.toast('Вперёд!');
-      if (first && route) this.ui.banner(PIN, route.title, `${route.from} → ${route.to} · ${km(route.length)} км`);
+      if (first && route) this.ui.banner(PIN, route.title, `${tr(route.from)} → ${tr(route.to)} · ${tr('{n} км', { n: km(route.length) })}`);
     }, COUNT_MS);
   }
   private pause() {
@@ -391,7 +398,7 @@ export class App {
     }
     this.audio.sfx.reward(); this.buzz([40, 40, 40, 40, 140]);
     this.fx.burst(0, 1.6, -1.5, 26); this.ui.toast('Финиш!');
-    this.ui.banner(medalSVG(true), `Финиш — ${r.to}!`, `${r.title}: ${km(r.length)} км. ${r.finishFact}`, reward);
+    this.ui.banner(medalSVG(true), tr('Финиш — {place}!', { place: tr(r.to) }), `${tr(r.title)}: ${tr('{n} км', { n: km(r.length) })}. ${tr(r.finishFact)}`, reward);
     if (!this.party) this.checkAchievements();
   }
 
@@ -407,7 +414,7 @@ export class App {
   private checkAchievements() {
     const { run, s } = this;
     const fresh = unlockAchievements(s, dateKey(new Date()), run.active ? { stats: run.stats, camera: this.camera } : null);
-    for (const a of fresh) { if (run.active) run.bonus += a.reward; this.ui.banner(medalSVG(true), 'Достижение: ' + a.name, a.desc, a.reward); }
+    for (const a of fresh) { if (run.active) run.bonus += a.reward; this.ui.banner(medalSVG(true), tr('Достижение: {name}', { name: tr(a.name) }), a.desc, a.reward); }
     if (fresh.length) { this.audio.sfx.reward(); this.store.commit(); }
   }
 

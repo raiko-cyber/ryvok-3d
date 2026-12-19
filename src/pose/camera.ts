@@ -1,3 +1,5 @@
+import { tr } from '../i18n';
+
 export type CameraProblem = 'insecure' | 'denied' | 'missing' | 'busy' | 'other';
 export class CameraError extends Error {
   constructor(readonly problem: CameraProblem, detail = '') { super(detail); }
@@ -12,7 +14,7 @@ const TEXT: Record<CameraProblem, string> = {
 };
 export const cameraErrorText = (e: unknown) => {
   const c = e instanceof CameraError ? e : new CameraError('other');
-  return TEXT[c.problem] + (c.problem === 'other' && c.message ? ` (${c.message})` : '');
+  return tr(TEXT[c.problem]) + (c.problem === 'other' && c.message ? ` (${c.message})` : '');
 };
 
 export function classify(e: unknown): CameraError {
