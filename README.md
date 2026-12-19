@@ -94,7 +94,7 @@ src/
   game/    run — симуляция забега без графики, spawner — ряды препятствий,
            collision — столкновения, balance — все числа баланса,
            app — экраны и связь модулей, input — клавиши и свайпы
-  world/   stage — рендер, свет, камера; scenery и decor — миры; track — пулы объектов
+  world/   stage — рендер, свет, камера; worlds, scenery и decor — миры (город, ночной город, каньон, снег); track — пулы объектов
   player/  персонажи, 3D-модели из примитивов, анимация, SVG-аватарки
   pose/    gestures — жесты (чистая логика), worker и detector — MediaPipe в отдельном потоке,
            camera — доступ к камере, preview — скелет поверх видео,

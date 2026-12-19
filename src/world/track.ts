@@ -10,6 +10,8 @@ export const powerColor = (k: PowerKind) => POWER_GLOW[k];
 
 /** Показывает объекты забега. Препятствия берутся из пулов, монеты — один InstancedMesh. */
 export class TrackView {
+  /** Городские миры: вместо контейнеров на рельсах стоят трамваи */
+  trams = false;
   private live = new Map<number, { key: string; obj: THREE.Object3D }>();
   private pools = new Map<string, THREE.Object3D[]>();
   private coins: THREE.InstancedMesh;
@@ -26,7 +28,7 @@ export class TrackView {
     this.coins.castShadow = true; this.coins.frustumCulled = false; this.coins.count = 0;
     this.coins.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     scene.add(this.coins);
-    this.make = { ...this.barriers(), ...this.containers(), ...this.powers() };
+    this.make = { ...this.barriers(), ...this.containers(), ...this.tramCars(), ...this.powers() };
     // прогреваем пулы, чтобы не создавать объекты посреди забега
     for (const [k, f] of Object.entries(this.make)) this.pools.set(k, Array.from({ length: 2 }, f));
   }
@@ -84,6 +86,43 @@ export class TrackView {
     return out;
   }
 
+  /** Трамвай того же размера, что контейнер: столкновения не меняются */
+  private tramCars() {
+    const body = new THREE.BoxGeometry(1.15, 1.95, 5.6).translate(0, 1.09, -2.8), top = new THREE.BoxGeometry(0.7, 0.2, 2.6).translate(0, 2.14, -2.8);
+    const under = new THREE.BoxGeometry(0.95, 0.2, 5.3).translate(0, 0.1, -2.8), uvB = body.attributes.uv!;
+    for (let i = 0; i < uvB.count; i++) {
+      const face = Math.floor(i / 4), u = uvB.getX(i), w = uvB.getY(i);
+      if (face < 2) uvB.setXY(i, u, 0.5 + w * 0.5);
+      else if (face < 4) uvB.setXY(i, 0.375, 0.25);
+      else uvB.setXY(i, u * 0.25, w * 0.5);
+    }
+    const solid = (g: THREE.BufferGeometry, u: number) => { const a = g.attributes.uv!; for (let i = 0; i < a.count; i++) a.setXY(i, u, 0.25); return g; };
+    const geo = mergeGeometries([body, solid(top, 0.625), solid(under, 0.875)])!;
+    const out: Record<string, () => THREE.Object3D> = {};
+    ([['#ff5a36', '#ffd166'], ['#13a89e', '#fff4e2'], ['#ffb52e', '#e63946'], ['#4a6cf0', '#7ff0d8']] as const).forEach(([main, line], i) => {
+      const tex = canvasTex(1024, 512, (x) => {
+        const rr = (c: string, a: number, b: number, w: number, h: number, r: number) => { x.fillStyle = c; x.beginPath(); x.roundRect(a, b, w, h, r); x.fill(); };
+        // борт
+        x.fillStyle = main; x.fillRect(0, 0, 1024, 256);
+        x.fillStyle = '#fff4e2'; x.fillRect(0, 0, 1024, 26);
+        x.fillStyle = line; x.fillRect(0, 168, 1024, 22);
+        for (let k = 0; k < 6; k++) { const a = 30 + k * 166; if (k === 1 || k === 4) { rr('#fff4e2', a + 6, 40, 122, 204, 12); rr('#24425e', a + 16, 50, 48, 182, 8); rr('#24425e', a + 70, 50, 48, 182, 8); } else { rr('#24425e', a, 46, 136, 104, 16); rr('#5fa8cf', a + 10, 56, 60, 84, 10); } }
+        for (let k = 0; k < 26; k++) { const a = 20 + k * 40; x.fillStyle = '#fff4e2'; x.beginPath(); x.moveTo(a, 213); x.lineTo(a + 11, 202); x.lineTo(a + 22, 213); x.lineTo(a + 11, 224); x.fill(); }
+        // кабина
+        x.fillStyle = main; x.fillRect(0, 256, 256, 256);
+        rr('#2a1e2e', 56, 264, 144, 34, 8); x.fillStyle = '#ffc83d'; x.font = '900 28px "Rubik Variable", system-ui, sans-serif'; x.textAlign = 'center'; x.fillText('№ ' + [3, 7, 12, 15][i], 128, 291);
+        rr('#24425e', 22, 306, 212, 92, 20); x.fillStyle = '#5fa8cf'; x.beginPath(); x.moveTo(44, 388); x.lineTo(84, 316); x.lineTo(130, 316); x.lineTo(90, 388); x.fill();
+        x.fillStyle = line; x.fillRect(0, 410, 256, 16);
+        for (const a of [50, 206]) { x.fillStyle = '#fff4e2'; x.beginPath(); x.arc(a, 456, 24, 0, 7); x.fill(); x.fillStyle = '#ffe27a'; x.beginPath(); x.arc(a, 456, 16, 0, 7); x.fill(); }
+        rr('#2a1e2e', 92, 446, 72, 22, 8);
+        x.fillStyle = '#fff4e2'; x.fillRect(256, 256, 256, 256); x.fillStyle = '#b9c4cf'; x.fillRect(512, 256, 256, 256); x.fillStyle = '#2d2a33'; x.fillRect(768, 256, 256, 256);
+      });
+      const m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.42, metalness: 0.05, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.12 });
+      out['tram' + i] = () => { const o = new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = true; return o; };
+    });
+    return out;
+  }
+
   private powers() {
     const glow = (k: PowerKind, ...parts: THREE.Mesh[]) => {
       const g = new THREE.Group(), inner = new THREE.Group(); inner.add(...parts);
@@ -120,7 +159,7 @@ export class TrackView {
       this.seen.add(o.id);
       let v = this.live.get(o.id);
       if (!v) {
-        const key = o.type === 'block' ? 'block' + o.variant : o.type === 'power' ? 'power' + o.power : o.type + (o.wide ? 'W' : '');
+        const key = o.type === 'block' ? (this.trams ? 'tram' : 'block') + o.variant : o.type === 'power' ? 'power' + o.power : o.type + (o.wide ? 'W' : '');
         const obj = this.pools.get(key)?.pop() ?? this.make[key]!();
         this.live.set(o.id, (v = { key, obj }));
         this.scene.add(obj);

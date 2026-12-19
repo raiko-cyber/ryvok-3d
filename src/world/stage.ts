@@ -10,6 +10,8 @@ export interface CamTarget {
   ducking: boolean;
   /** Витрина магазина: камера стоит прямо перед персонажем */
   shop: boolean;
+  /** Главный экран: камера перед персонажем, за ним видна улица */
+  lobby: boolean;
   /** Насколько скорость выше начальной, м/с */
   boost: number;
 }
@@ -54,6 +56,7 @@ export class Stage {
     window.addEventListener('resize', () => this.resize());
   }
 
+  get rails() { return this.scenery.def.decor === 'city'; }
   get worldId() { return this.scenery.def.id; }
 
   setWorld(id: string) {
@@ -101,6 +104,8 @@ export class Stage {
     const { pos, look, camera } = this;
     if (t.shop) {
       pos.lerp(v.set(0, 1.35, camera.aspect < 0.8 ? 5.9 : 4.3), a); look.lerp(v.set(0, 0.95, 0), b);
+    } else if (t.lobby) {
+      pos.lerp(v.set(0, 1.5, camera.aspect < 0.8 ? 6.6 : 5.2), a); look.lerp(v.set(0, 1.12, 0), b);
     } else {
       pos.lerp(v.set(t.px * 0.55, 3.1 - (t.ducking ? 0.35 : 0), 6.6), a);
       look.lerp(v.set(t.px * 0.8, 1.05, -9), b);
@@ -112,7 +117,7 @@ export class Stage {
     camera.position.set(pos.x + r() * j * 0.3, pos.y + r() * j * 0.2, pos.z);
     camera.lookAt(look);
 
-    const fov = (t.shop ? 42 : this.baseFov) + (t.shop ? 0 : t.boost * 0.6);
+    const fov = t.shop ? 42 : t.lobby ? 46 : this.baseFov + t.boost * 0.6;
     camera.fov += (fov - camera.fov) * a;
     this.inset.x += (this.insetGoal.x - this.inset.x) * a;
     this.inset.y += (this.insetGoal.y - this.inset.y) * a;

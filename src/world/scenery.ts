@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { ROAD_W } from '../game/balance';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { LANE, ROAD_W } from '../game/balance';
 import { mixHex, rnd, seeded } from '../util';
 import { Decor } from './decor';
 import { canvasTex, glowTex } from './materials';
@@ -39,18 +40,20 @@ export class Scenery {
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(700, 270), new THREE.MeshStandardMaterial({ map: this.groundTex, roughness: 1 }));
     ground.rotation.x = -Math.PI / 2; ground.position.set(0, -0.03, -115); ground.receiveShadow = true;
 
-    this.roadTex = this.makeRoadTex(W.asphalt);
+    const city = W.decor === 'city';
+    this.roadTex = city ? this.makeRailTex(W.asphalt) : this.makeRoadTex(W.asphalt);
     this.roadTex.repeat.set(1, 25);
     const road = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W, 200), new THREE.MeshStandardMaterial({ map: this.roadTex, roughness: 0.85 }));
     road.rotation.x = -Math.PI / 2; road.position.set(0, 0, -90); road.receiveShadow = true;
     this.group.add(ground, road);
 
-    const snowy = W.decor === 'snow';
-    this.hills(-232, mixHex(W.hills[0], W.fog, 0.45), 11, snowy, 14, 40);
-    this.hills(-205, mixHex(W.hills[1], W.fog, 0.3), 37, snowy, 8, 26);
+    if (city) this.street(!!W.night);
+    const snowy = W.decor === 'snow', peaky = W.decor !== 'desert';
+    this.hills(-232, mixHex(W.hills[0], W.fog, 0.45), 11, peaky, city ? 26 : 14, city ? 58 : 40);
+    this.hills(-205, mixHex(W.hills[1], W.fog, 0.3), 37, peaky, city ? 12 : 8, city ? 34 : 26);
     this.skyObjects();
     if (snowy) this.makeSnow();
-    this.decor = new Decor(W.decor);
+    this.decor = new Decor(W.decor, W.night);
     this.group.add(this.decor.group);
     scene.add(this.group);
   }
@@ -68,11 +71,37 @@ export class Scenery {
     }, true);
   }
 
+  /** Насыпь со шпалами под три колеи */
+  private makeRailTex(gravel: string) {
+    return canvasTex(512, 1024, (x, w, h) => {
+      speckle(x, w, h, gravel, ['#ffffff', '#3a2f2a', '#d8c7b4', '#5b4c43'], 5200, 4);
+      const m = w / ROAD_W, n = 12;
+      for (let l = 0; l < 3; l++) for (let i = 0; i < n; i++) {
+        const cx = w / 2 + (l - 1) * LANE * m, y = ((i + 0.5) * h) / n, sw = 1.08 * m, sh = h / n * 0.42;
+        x.fillStyle = 'rgba(0,0,0,.28)'; x.fillRect(cx - sw / 2, y - sh / 2 + 5, sw, sh);
+        x.fillStyle = i % 2 ? '#8a5f41' : '#946847'; x.fillRect(cx - sw / 2, y - sh / 2, sw, sh);
+      }
+    }, true);
+  }
+
+  /** Рельсы, бордюры и тротуары: неподвижные полосы, движение видно по шпалам и домам */
+  private street(night: boolean) {
+    const strip = (w: number, h: number, xs: number[], y: number, color: string, shiny = false) => {
+      const g = mergeGeometries(xs.map((x) => new THREE.BoxGeometry(w, h, 200).translate(x, y, -90)))!;
+      const o = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: shiny ? 0.3 : 0.9, metalness: shiny ? 0.35 : 0 }));
+      o.receiveShadow = true; this.group.add(o);
+    };
+    strip(0.07, 0.1, [-1, 0, 1].flatMap((l) => [l * LANE - 0.36, l * LANE + 0.36]), 0.05, night ? '#b9b6e6' : '#dfe6ee', true);
+    const e = ROAD_W / 2;
+    strip(0.22, 0.24, [-e - 0.05, e + 0.05], 0.1, '#ffc83d');
+    strip(3.6, 0.12, [-e - 1.95, e + 1.95], 0.02, night ? '#6d6590' : '#efe2cd');
+  }
+
   private hills(z: number, color: string, seed: number, peaky: boolean, hmin: number, hmax: number) {
     const R = seeded(seed), sh = new THREE.Shape(), caps: [number, number, number][] = [];
     sh.moveTo(-340, -2);
     for (let x = -340; x < 340;) {
-      const w = 14 + R() * 28;
+      const w = (14 + R() * 28) * (this.def.decor === 'city' ? 3 : 1);
       if (peaky) {
         const top = hmin + R() * (hmax - hmin);
         sh.lineTo(x + w * 0.5, top); sh.lineTo(x + w, hmin * 0.4 + R() * 4);
@@ -90,10 +119,10 @@ export class Scenery {
     };
     flat(sh, color, z);
     for (const [cx, top, w] of caps) {
-      const c = new THREE.Shape(), k = Math.min(1, (top / w) * 0.5) * 6 + 1, half = (w * 0.5 * k) / (top - hmin * 0.4) * 0.92;
+      const c = new THREE.Shape(), k = this.def.decor === 'city' ? top * 0.3 : Math.min(1, (top / w) * 0.5) * 6 + 1, half = (w * 0.5 * k) / (top - hmin * 0.4) * 0.92;
       c.moveTo(cx - half, top - k); c.lineTo(cx, top); c.lineTo(cx + half, top - k);
       c.lineTo(cx + half * 0.45, top - k * 0.72); c.lineTo(cx + half * 0.05, top - k * 1.12); c.lineTo(cx - half * 0.4, top - k * 0.7);
-      flat(c, '#ffffff', z + 0.1);
+      flat(c, this.def.night ? '#b3b0dd' : '#ffffff', z + 0.1);
     }
   }
 
@@ -107,7 +136,7 @@ export class Scenery {
       x.fillStyle = '#fff';
       for (const [a, b, rx, ry] of [[60, 60, 46, 26], [110, 44, 48, 34], [160, 56, 52, 28], [200, 64, 40, 20], [128, 70, 100, 22]] as const) { x.beginPath(); x.ellipse(a, b, rx, ry, 0, 0, 7); x.fill(); }
     });
-    const m = new THREE.SpriteMaterial({ map: tex, fog: false, opacity: 0.92, depthWrite: false });
+    const m = new THREE.SpriteMaterial({ map: tex, color: this.def.night ? '#8d78bb' : '#ffffff', fog: false, opacity: this.def.night ? 0.5 : 0.92, depthWrite: false });
     for (let i = 0; i < 7; i++) {
       const c = new THREE.Sprite(m);
       c.scale.set(rnd(34, 56), rnd(12, 18), 1);

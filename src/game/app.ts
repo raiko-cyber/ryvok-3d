@@ -26,8 +26,9 @@ import { Run, type RunEvent } from './run';
 
 type State = 'boot' | 'menu' | 'shop' | 'rewards' | 'daily' | 'loading' | 'error' | 'calib' | 'count' | 'play' | 'pause' | 'lost' | 'over';
 const POWER_NAME = { magnet: 'Магнит!', shield: 'Щит!', x2: 'Монеты ×2!' };
-const IDLE: readonly State[] = ['shop', 'calib', 'count', 'loading', 'error', 'boot'];
-const SCROLLING: readonly State[] = ['menu', 'over', 'rewards', 'daily'];
+const IDLE: readonly State[] = ['shop', 'calib', 'count', 'loading', 'error', 'boot', 'menu', 'rewards', 'daily'];
+/** Персонаж стоит лицом к игроку на фоне улицы */
+const LOBBY: readonly State[] = ['menu', 'rewards', 'daily'];
 const COUNT_MS = 800;
 const LOST_MS = 1500;
 /** «По очереди»: пауза между игроками и сколько ждать того, кто ушёл посреди хода */
@@ -95,7 +96,7 @@ export class App {
       clearParty: () => { this.table.clear(); this.toMenu(); },
       retryCamera: () => void this.startCamera(),
       playKeys: () => { this.closeCamera(); this.camera = false; this.beginRun(); },
-      openShop: () => this.openShop(), openRewards: () => this.openRewards(),
+      openShop: () => this.openShop(), openWorlds: () => { this.openShop(); this.shopTab = 'worlds'; this.renderShop(); }, openRewards: () => this.openRewards(),
       resume: () => this.resume(), recalibrate: () => this.calibrate(false),
       finish: () => (!this.run.active ? this.toMenu() : this.party ? this.endTurn() : this.gameOver()),
       menu: () => this.toMenu(), again: () => this.again(), pause: () => this.pause(),
@@ -144,7 +145,7 @@ export class App {
     this.player.setCharacter(this.s.char);
     this.ui.playing(false, false); this.ui.toggle('top', true);
     this.audio.mood(false); this.ui.meta(this.s);
-    this.ui.show('pMenu', 'left', false);
+    this.ui.lobby(this.s); this.ui.show('pMenu', 'center', false);
     this.updateInset();
   }
   private openShop() {
@@ -397,20 +398,21 @@ export class App {
     let dz = 0;
     if (this.state === 'play') { this.run.update(dt); dz = this.run.dist - before; }
     else {
-      if (SCROLLING.includes(this.state)) { dz = 7 * dt; if (this.state === 'over') this.run.drift(dz); }
+      if (this.state === 'over') { dz = 7 * dt; this.run.drift(dz); }
       if (this.state !== 'pause' && this.state !== 'lost') this.run.settle(dt);
     }
-    const { run, state, player } = this, shop = state === 'shop', frozen = state === 'pause' || state === 'lost';
+    const { run, state, player } = this, shop = state === 'shop', lobby = LOBBY.includes(state), frozen = state === 'pause' || state === 'lost';
 
     const pose: Pose | null = frozen ? null : IDLE.includes(state) ? 'idle' : run.y > 0.05 ? 'jump' : run.ducking ? 'duck' : 'run';
     player.update(dt, time, pose, dz ? dz / Math.max(dt, 0.001) : 0, run.opts.quiet);
     player.root.position.set(run.x, run.y, 0);
-    player.root.rotation.y = shop ? Math.PI + time * 0.7 : (laneX(run.lane) - run.x) * -0.25;
+    player.root.rotation.y = shop ? Math.PI + time * 0.7 : lobby ? Math.PI + Math.sin(time * 0.8) * 0.25 : (laneX(run.lane) - run.x) * -0.25;
     player.root.visible = !(state === 'play' && run.invulnerable > 0 && Math.floor(run.invulnerable * 12) % 2);
 
+    this.track.trams = this.stage.rails;
     this.track.sync(run.objects, time);
     this.fx.update(dt, run.shield && run.active, run.x, run.y);
-    this.stage.render(real, dz, time, { px: run.x, ducking: run.ducking, shop, boost: state === 'play' ? run.speed - run.D.base : 0 });
+    this.stage.render(real, dz, time, { px: run.x, ducking: run.ducking, shop, lobby, boost: state === 'play' ? run.speed - run.D.base : 0 });
 
     this.hudClock += dt;
     if (this.hudClock > 0.1) { this.hudClock = 0; if (this.state === 'play') { this.ui.hud(run); this.checkGoals(); if (this.party) this.ui.clock(this.turnSeconds - run.time); } }

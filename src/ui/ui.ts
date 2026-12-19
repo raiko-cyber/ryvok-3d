@@ -15,7 +15,7 @@ import { COIN, heartSVG, LOCK, medalSVG, POWER_ICON, worldSVG } from './icons';
 
 export const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-const PANELS = ['pMenu', 'pShop', 'pRew', 'pDaily', 'pLoad', 'pErr', 'pPause', 'pLost', 'pOver', 'pTurn'] as const;
+const PANELS = ['pMenu', 'pSet', 'pShop', 'pRew', 'pDaily', 'pLoad', 'pErr', 'pPause', 'pLost', 'pOver', 'pTurn'] as const;
 export type Panel = (typeof PANELS)[number];
 
 const CALIB_TEXT: Record<CalibHint, string> = {
@@ -30,7 +30,7 @@ const CALIB_TEXT: Record<CalibHint, string> = {
 };
 
 export interface Actions {
-  playCamera(): void; playKeys(): void; openShop(): void; openRewards(): void;
+  playCamera(): void; playKeys(): void; openShop(): void; openWorlds(): void; openRewards(): void;
   retryCamera(): void; resume(): void; recalibrate(): void; finish(): void; menu(): void; again(): void;
   party(): void; nextTurn(): void; clearParty(): void; switchCamera(): void;
   pause(): void; toggleMute(): void; claim(): void; claimAndMenu(): void; install(): void;
@@ -50,6 +50,7 @@ export class UI {
     on('btnCam', a.playCamera); on('btnKeys btnErrKeys calibSkip btnLoadKeys', a.playKeys);
     on('btnParty', a.party); on('btnNext', a.nextTurn); on('btnPartyEnd', a.menu); on('btnPartyClear', a.clearParty); on('camSwitch', a.switchCamera);
     on('btnShop whoBtn btnOverShop', a.openShop); on('btnRew', a.openRewards);
+    on('btnWorlds', a.openWorlds); on('btnSet', () => this.show('pSet')); on('setBack', a.menu);
     on('btnErrRetry', a.retryCamera); on('btnResume', a.resume); on('btnRecal', a.recalibrate);
     on('btnMenu1 btnMenu2', a.finish); on('btnMenu3 shopBack rewBack', a.menu); on('btnAgain', a.again);
     on('pauseBtn', a.pause); on('soundBtn', a.toggleMute); on('btnInstall', a.install);
@@ -78,6 +79,7 @@ export class UI {
   /** Насколько сдвинуть сцену, чтобы карточка не закрывала персонажа */
   insetFor(id: Panel): { x: number; y: number } {
     const r = $(id).getBoundingClientRect(), W = innerWidth, H = innerHeight;
+    if (id === 'pMenu') return { x: 0, y: -H * 0.13 };
     if (r.width < W * 0.7) return { x: Math.min(r.right / 2, W * 0.3), y: 0 };
     return { x: 0, y: -Math.min(r.height / 2, H * 0.32) };
   }
@@ -101,6 +103,10 @@ export class UI {
     $('wallet').textContent = String(s.coins); $('bestMenu').textContent = String(s.best);
     $('whoAva').innerHTML = $('hudAva').innerHTML = avatarSVG(c); $('whoName').textContent = c.name;
     this.toggle('rewDot', dailyInfo(s).can);
+  }
+  /** Главный экран: задания сбоку */
+  lobby(s: SaveData) {
+    $('lobbyMis').innerHTML = s.missions.map((id) => missionById(id)!).map((m) => `<li><span>${m.text}</span><em>+${m.reward} ${COIN}</em></li>`).join('');
   }
   settings(s: SaveData) {
     document.querySelectorAll<HTMLInputElement>('input[name=diff]').forEach((r) => { r.checked = r.value === s.diff; });

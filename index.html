@@ -50,28 +50,38 @@
 <div id="flash"></div>
 
 <div id="ov" class="hidden">
-  <!-- МЕНЮ -->
-  <div class="card menu hidden" id="pMenu">
-    <h1>Рывок</h1>
-    <p class="lead">3D-бегалка, где джойстик — ты сам: шагай, прыгай и приседай перед камерой.</p>
-    <button class="who" id="whoBtn"><span class="ava" id="whoAva"></span><span><b id="whoName"></b><small>Сменить персонажа</small></span></button>
-    <div class="row" style="margin-top:0"><button class="pri" id="btnCam">Играть с камерой</button><button class="sec" id="btnParty">По очереди</button><button class="sec" id="btnKeys">Без камеры</button></div>
-    <div class="row"><button class="ter" id="btnShop">Персонажи и миры</button><button class="ter" id="btnRew">Награды<i class="dot hidden" id="rewDot"></i></button></div>
-    <details class="set">
-      <summary>Настройки</summary>
-      <div class="seg" role="radiogroup" aria-label="Сложность">
-        <label><input type="radio" name="diff" value="easy">Разминка</label>
-        <label><input type="radio" name="diff" value="norm">Норм</label>
-        <label><input type="radio" name="diff" value="hot">Жарко</label>
-      </div>
-      <label class="tog"><input type="checkbox" id="optQuiet"><span>Тихий режим<small>вместо прыжка — обе руки вверх (если внизу соседи)</small></span></label>
-      <label class="tog"><input type="checkbox" id="optFree"><span>Без проигрыша<small>столкновения не отнимают жизни</small></span></label>
-      <label class="tog"><input type="checkbox" id="optMusic"><span>Музыка</span></label>
-      <label class="tog"><input type="checkbox" id="optSfx"><span>Звуки</span></label>
-      <button class="sec hidden" id="btnInstall" style="width:100%;margin-top:6px">Установить игру на устройство</button>
-    </details>
+  <!-- ГЛАВНЫЙ ЭКРАН -->
+  <div class="lobby hidden" id="pMenu">
+    <div class="logo"><h1>Рывок</h1><span>3D</span></div>
+    <aside class="quests"><h3>Задания</h3><ul id="lobbyMis"></ul></aside>
+    <div class="dock">
+      <button class="who" id="whoBtn"><span class="ava" id="whoAva"></span><span><b id="whoName"></b><small>Сменить персонажа</small></span></button>
+      <div class="play"><button class="alt" id="btnParty">По очереди</button><button class="go" id="btnCam"><b>Играть</b><small>с камерой</small></button><button class="alt" id="btnKeys">Без камеры</button></div>
+      <nav class="nav">
+        <button id="btnShop"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="10" r="6" fill="#ffc83d"/><path d="M4 29c0-7 5-11 12-11s12 4 12 11z" fill="#ff5a36"/></svg>Персонажи</button>
+        <button id="btnWorlds"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 28V13l8-6 8 6v15z" fill="#4fc3c7"/><path d="M17 28V9h12v19z" fill="#ffc83d"/><path d="M8 16h5v5H8zM21 13h4v4h-4zM21 20h4v4h-4z" fill="#fff8ef"/></svg>Миры</button>
+        <button id="btnRew"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 14h24v14H4z" fill="#ff5a36"/><path d="M2 9h28v6H2z" fill="#ff8a5c"/><path d="M13.5 9h5v19h-5z" fill="#ffc83d"/><path d="M16 9c-9 0-8-8-3-6 2 1 3 6 3 6s1-5 3-6c5-2 6 6-3 6z" fill="#ffc83d"/></svg>Награды<i class="dot hidden" id="rewDot"></i></button>
+        <button id="btnSet"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 9h24M4 16h24M4 23h24" stroke="#fff8ef" stroke-width="3" stroke-linecap="round"/><circle cx="21" cy="9" r="4" fill="#ffc83d"/><circle cx="11" cy="16" r="4" fill="#4fc3c7"/><circle cx="19" cy="23" r="4" fill="#ff5a36"/></svg>Настройки</button>
+      </nav>
+      <p class="privacy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Видео обрабатывается прямо на твоём устройстве. Оно никуда не отправляется и не записывается.</span></p>
+    </div>
+  </div>
+
+  <!-- НАСТРОЙКИ -->
+  <div class="card hidden" id="pSet" style="width:min(520px,100%)">
+    <h2>Настройки</h2>
+    <div class="seg" role="radiogroup" aria-label="Сложность">
+      <label><input type="radio" name="diff" value="easy">Разминка</label>
+      <label><input type="radio" name="diff" value="norm">Норм</label>
+      <label><input type="radio" name="diff" value="hot">Жарко</label>
+    </div>
+    <label class="tog"><input type="checkbox" id="optQuiet"><span>Тихий режим<small>вместо прыжка — обе руки вверх (если внизу соседи)</small></span></label>
+    <label class="tog"><input type="checkbox" id="optFree"><span>Без проигрыша<small>столкновения не отнимают жизни</small></span></label>
+    <label class="tog"><input type="checkbox" id="optMusic"><span>Музыка</span></label>
+    <label class="tog"><input type="checkbox" id="optSfx"><span>Звуки</span></label>
+    <button class="sec hidden" id="btnInstall" style="width:100%;margin-top:6px">Установить игру на устройство</button>
     <p class="note">Рекорд: <b id="bestMenu">0</b>. Без камеры: <kbd>←</kbd><kbd>→</kbd> дорожка, <kbd>↑</kbd> прыжок, <kbd>↓</kbd> присед, на телефоне — свайпы.</p>
-    <p class="privacy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Видео обрабатывается прямо на твоём устройстве. Оно никуда не отправляется и не записывается.</span></p>
+    <div class="row"><button class="pri" id="setBack">Готово</button></div>
   </div>
 
   <!-- ПЕРСОНАЖИ И МИРЫ -->

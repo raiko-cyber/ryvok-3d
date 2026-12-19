@@ -14,7 +14,7 @@ button:focus-visible,summary:focus-visible,label:focus-within{outline:3px solid 
 #boot h1{font-size:clamp(56px,12vw,110px);margin:0;font-weight:900;line-height:1}
 #boot p{font-weight:700;font-size:18px;margin:8px 0 0}
 #hud{position:fixed;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;pointer-events:none;color:#fff;text-shadow:0 2px 0 rgba(42,30,46,.4);z-index:5}
-.hl{display:flex;gap:12px;align-items:flex-start}
+.hl{display:flex;gap:12px;align-items:flex-start;background:var(--dim);border-radius:26px;padding:8px 18px 10px 8px}
 .ava{width:56px;height:56px;border-radius:50%;border:3px solid #fff;box-shadow:0 4px 12px rgba(42,30,46,.3);overflow:hidden;flex:none;background:#fff}
 .ava svg{display:block;width:100%;height:100%}
 #score{font-size:42px;font-weight:900;line-height:1}
@@ -64,8 +64,6 @@ button:focus-visible,summary:focus-visible,label:focus-within{outline:3px solid 
 .card h2{font-size:30px;line-height:1.1;margin:0 0 10px;font-weight:900}
 .card h3{font-size:18px;margin:18px 0 8px;font-weight:800}
 .card p{margin:0 0 14px}
-.lead{font-size:16px;font-weight:500}
-.menu{width:min(430px,100%)}
 .who{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;box-shadow:inset 0 0 0 2px var(--line);padding:8px 12px;margin:4px 0 12px;border-radius:18px;min-height:64px}
 .who .ava{width:48px;height:48px;border-width:2px;box-shadow:none}
 .who small{display:block;font-weight:500;color:var(--mute);font-size:13px}
@@ -77,8 +75,6 @@ button:focus-visible,summary:focus-visible,label:focus-within{outline:3px solid 
 .sec{box-shadow:inset 0 0 0 2px var(--ink)}
 .ter{background:var(--ink);color:#fff;position:relative}
 .dot{position:absolute;top:8px;right:10px;width:10px;height:10px;border-radius:50%;background:var(--hot);box-shadow:0 0 0 2px var(--ink)}
-.set{margin-top:14px;border-top:2px solid var(--line);padding-top:6px}
-.set summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
 .seg{display:flex;background:var(--line);border-radius:14px;padding:4px;gap:4px;margin:6px 0}
 .seg label{flex:1;text-align:center;border-radius:11px;cursor:pointer;min-height:44px;display:grid;place-items:center;font-weight:700;font-size:15px}
 .seg input{position:absolute;opacity:0;pointer-events:none}
@@ -111,7 +107,7 @@ kbd{background:#fff;border-radius:6px;padding:1px 7px;box-shadow:inset 0 -2px 0 
 .worlds{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
 .world{border-radius:18px;overflow:hidden;background:#fff;box-shadow:inset 0 0 0 2px var(--line);text-align:left;padding:0;display:block;min-height:0}
 .world.on{box-shadow:0 0 0 3px var(--hot)}
-.world svg{display:block;width:100%;height:96px}
+.world>svg{display:block;width:100%;height:96px}
 .world div{padding:10px 12px}
 .world b{display:block;font-size:17px}
 .world span{font-size:14px;color:var(--mute);display:flex;align-items:center;gap:4px}
@@ -153,10 +149,8 @@ kbd{background:#fff;border-radius:6px;padding:1px 7px;box-shadow:inset 0 -2px 0 
 @media(max-width:700px){#ov.left{justify-content:center;align-items:flex-end;padding-left:16px}#score{font-size:32px}.ava{width:46px;height:46px}#cam:not(.big){top:70px;width:124px}.days{gap:4px}.day{font-size:11px}}
 #ov.left .card{max-height:calc(100dvh - 32px)}
 .row.slim{margin-top:0}
-.menu .row button{padding:0 10px;font-size:16px;flex-basis:140px}
 #totals{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
 #banner em{flex:none}
-.menu #btnCam{flex-basis:100%;font-size:19px}
 .privacy{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--mute);margin:12px 0 0}
 .privacy svg{width:18px;height:18px;flex:none;margin-top:1px;color:var(--teal)}
 .ava svg,.avas svg{pointer-events:none}
@@ -168,8 +162,6 @@ kbd{background:#fff;border-radius:6px;padding:1px 7px;box-shadow:inset 0 -2px 0 
   #ov.left,#ov.bottom{padding:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
   #ov.left .card,#ov.bottom .card{max-height:62dvh;padding:18px 16px}
   .card h1{font-size:44px}
-  .menu .row button:not(#btnCam){padding:0 6px;font-size:15px}
-  .menu .lead{font-size:15px;margin-bottom:8px}
   .chip{padding:4px 9px;font-size:13px}.chip b{font-size:17px}
   .pname span{min-height:0}
   .avas{margin:10px 0;gap:6px}.avas button{width:48px;height:48px}
@@ -177,10 +169,52 @@ kbd{background:#fff;border-radius:6px;padding:1px 7px;box-shadow:inset 0 -2px 0 
 }
 @media(max-height:480px) and (orientation:landscape){
   #ov .card{max-height:calc(100dvh - 16px);padding:14px 18px}
-  .card h1{font-size:36px}.lead{display:none}
+  .card h1{font-size:36px}
   #cam.big{width:calc((100dvh - 120px)*1.33);transform:translate(50%,-36%)}
   #cam:not(.big){width:140px}
   #score{font-size:30px}
+}
+
+/* ---- главный экран ---- */
+.lobby{position:fixed;inset:0;pointer-events:none;color:#fff}
+.lobby button{pointer-events:auto}
+.logo{position:absolute;left:24px;top:30px;display:flex;align-items:flex-start;transform:rotate(-4deg);transform-origin:0 100%}
+.logo h1{margin:0;font-size:clamp(52px,7.5vw,92px);line-height:1;font-weight:900;letter-spacing:-.02em;color:#fff;-webkit-text-stroke:10px var(--ink);paint-order:stroke fill;text-shadow:0 7px 0 var(--ink)}
+.logo span{background:var(--hot);border:4px solid var(--ink);border-radius:14px;padding:2px 10px;font-weight:900;font-size:24px;line-height:1.2;transform:rotate(9deg);margin:2px 0 0 4px}
+.quests{position:absolute;right:20px;top:76px;width:270px;background:var(--dim);border-radius:20px;padding:12px 14px}
+.quests h3{margin:0 0 6px;font-size:16px;font-weight:900;color:var(--gold)}
+.quests ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.quests li{display:flex;justify-content:space-between;gap:10px;font-size:14px;font-weight:600;line-height:1.25}
+.quests em{flex:none;display:flex;align-items:center;gap:4px;align-self:flex-start;font-style:normal;font-weight:900;color:var(--gold);white-space:nowrap}
+.dock{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:10px;padding:0 12px calc(10px + env(safe-area-inset-bottom))}
+.dock .who{width:auto;margin:0;min-height:52px;padding:4px 18px 4px 6px;border-radius:999px;background:var(--paper);color:var(--ink);box-shadow:0 4px 0 rgba(42,30,46,.55)}
+.dock .who .ava{width:42px;height:42px}
+.dock .who b{display:block;font-size:17px;line-height:1.1}
+.play{display:flex;gap:12px;align-items:center;justify-content:center;width:100%}
+.go{min-width:270px;min-height:84px;border-radius:26px;background:linear-gradient(#ff8a4d,var(--hot));border:4px solid var(--ink);box-shadow:inset 0 5px 0 rgba(255,255,255,.35),0 7px 0 var(--ink);color:#fff;animation:go 1.8s ease-in-out infinite}
+.go b{display:block;font-size:36px;font-weight:900;line-height:1;text-shadow:0 3px 0 rgba(42,30,46,.45)}
+.go small{font-size:15px;font-weight:800}
+.alt{min-width:150px;min-height:62px;border-radius:20px;background:linear-gradient(#25b3a6,var(--teal));border:4px solid var(--ink);box-shadow:inset 0 4px 0 rgba(255,255,255,.3),0 5px 0 var(--ink);color:#fff;font-size:17px;font-weight:900;padding:0 14px}
+.go:active,.alt:active{transform:translateY(4px);animation:none}
+@keyframes go{50%{transform:scale(1.035)}}
+.nav{display:flex;gap:4px;background:var(--ink);border-radius:22px;padding:6px;margin-top:4px}
+.nav button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:104px;min-height:62px;padding:4px 8px;font-size:13px;font-weight:800;color:#fff;border-radius:16px}
+.nav button:hover{background:rgba(255,255,255,.1)}
+.nav svg{width:30px;height:30px}
+.lobby .privacy{margin:0;color:#fff;font-size:12px;font-weight:600;background:var(--dim);border-radius:999px;padding:5px 12px;align-items:center}
+.lobby .privacy svg{color:#7ff0d8;margin:0}
+@media(max-width:700px){
+  .logo{left:14px;top:20px}.quests{display:none}
+  .play{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:440px}.go{grid-column:1/-1;order:-1;min-width:0;min-height:76px}.alt{min-width:0;min-height:54px;font-size:16px}
+  .nav{width:100%;max-width:440px}.nav button{flex:1;min-width:0;font-size:12px;padding:4px 2px}
+  .lobby .privacy{border-radius:14px;font-size:11px}
+}
+@media(max-height:480px) and (orientation:landscape){
+  .logo h1{font-size:44px;-webkit-text-stroke-width:7px}.logo span{font-size:16px}
+  .quests,.lobby .privacy{display:none}
+  .dock{gap:6px}.dock .who{position:absolute;right:16px;bottom:12px;padding-right:14px}.dock .who small{display:none}
+  .go{min-height:60px;min-width:200px}.go b{font-size:26px}.alt{min-height:48px;min-width:120px;font-size:15px}
+  .nav button{min-height:48px;min-width:84px;font-size:11px}.nav svg{width:20px;height:20px}
 }
 
 /* ---- режим «По очереди» ---- */
@@ -198,7 +232,7 @@ kbd{background:#fff;border-radius:6px;padding:1px 7px;box-shadow:inset 0 -2px 0 
 #hearts .clock.hurry{color:var(--gold)}
 /* ---- интерактивная доска и телевизор: читать издалека ---- */
 @media(min-width:1800px) and (min-height:900px){
-  .card,#hud,#stats,#calibUI,#calibBtns,#banner,#top{zoom:1.4}
+  .card,#hud,#stats,#calibUI,#calibBtns,#banner,#top,.logo,.quests,.dock{zoom:1.4}
   .card{max-height:calc((100dvh - 32px)/1.4)}
   #ov.left .card{max-height:calc((100dvh - 32px)/1.4)}
   #cam:not(.big){width:400px;top:100px}

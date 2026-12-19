@@ -19,7 +19,7 @@ export interface SaveData {
 export const SAVE_KEY = 'ryvok3d-save';
 
 export const defaults = (): SaveData => ({
-  coins: 0, best: 0, owned: ['aya'], char: 'aya', worlds: ['canyon'], world: 'canyon', missions: [], ach: {},
+  coins: 0, best: 0, owned: ['aya'], char: 'aya', worlds: ['city', 'canyon'], world: 'city', missions: [], ach: {},
   totals: { runs: 0, jumps: 0, squats: 0, steps: 0, dist: 0, coins: 0, time: 0 },
   daily: { last: '', streak: 0 },
   music: true, sfx: true, mute: false, quiet: false, free: false, diff: 'norm', camera: '',
@@ -38,6 +38,9 @@ export function sanitize(raw: unknown): SaveData {
   const worlds = strings(raw.worlds).filter((id) => WORLDS.some((w) => w.id === id));
   if (!owned.includes('aya')) owned.unshift('aya');
   if (!worlds.includes('canyon')) worlds.unshift('canyon');
+  // город появился позже: у старых сохранений открываем его и сразу показываем
+  const seenCity = worlds.includes('city');
+  if (!seenCity) worlds.unshift('city');
   const t = isObj(raw.totals) ? raw.totals : {}, daily = isObj(raw.daily) ? raw.daily : {};
   const totals = { ...d.totals };
   for (const k of Object.keys(totals) as (keyof Totals)[]) totals[k] = num(t[k], 0);
@@ -46,7 +49,7 @@ export function sanitize(raw: unknown): SaveData {
   return {
     coins: Math.floor(num(raw.coins, 0)), best: Math.floor(num(raw.best, 0)),
     owned, char: owned.includes(raw.char as string) ? (raw.char as string) : 'aya',
-    worlds, world: worlds.includes(raw.world as string) ? (raw.world as string) : 'canyon',
+    worlds, world: seenCity && worlds.includes(raw.world as string) ? (raw.world as string) : 'city',
     missions: strings(raw.missions), ach, totals,
     daily: { last: typeof daily.last === 'string' ? daily.last : '', streak: Math.floor(num(daily.streak, 0)) },
     music: bool(raw.music, d.music), sfx: bool(raw.sfx, d.sfx), mute: bool(raw.mute, d.mute),
