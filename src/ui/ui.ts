@@ -11,6 +11,7 @@ import { PartyTable, type Turn } from '../save/party';
 import type { SaveData } from '../save/store';
 import { fmtTime } from '../util';
 import type { Gfx } from '../world/look';
+import type { TimeOfDay } from '../world/stage';
 import { WORLDS } from '../world/worlds';
 import { COIN, heartSVG, LOCK, medalSVG, POWER_ICON, worldSVG } from './icons';
 
@@ -36,7 +37,7 @@ export interface Actions {
   party(): void; nextTurn(): void; clearParty(): void; switchCamera(): void;
   pause(): void; toggleMute(): void; claim(): void; claimAndMenu(): void; install(): void;
   shopPick(i: number): void; shopStep(d: number): void; shopBuy(): void; shopWorld(id: string): void; shopTab(t: 'chars' | 'worlds'): void;
-  settings(change: Partial<Pick<SaveData, 'diff' | 'gfx' | 'quiet' | 'free' | 'music' | 'sfx'>>): void;
+  settings(change: Partial<Pick<SaveData, 'diff' | 'gfx' | 'tod' | 'vibrate' | 'quiet' | 'free' | 'music' | 'sfx'>>): void;
 }
 
 /** Вся работа с DOM. Игровых решений не принимает: нажатия уходят в actions. */
@@ -63,11 +64,12 @@ export class UI {
     });
     pickFrom('avas', '[data-i]', (b) => a.shopPick(Number(b.dataset.i)));
     pickFrom('worlds', '[data-w]', (b) => a.shopWorld(b.dataset.w!));
-    const check = (id: string, key: 'quiet' | 'free' | 'music' | 'sfx') => $(id).addEventListener('change', (e) => { a.settings({ [key]: (e.target as HTMLInputElement).checked }); onTap(); });
-    check('optQuiet', 'quiet'); check('optFree', 'free');
+    const check = (id: string, key: 'quiet' | 'free' | 'music' | 'sfx' | 'vibrate') => $(id).addEventListener('change', (e) => { a.settings({ [key]: (e.target as HTMLInputElement).checked }); onTap(); });
+    check('optQuiet', 'quiet'); check('optFree', 'free'); check('optVibe', 'vibrate');
     check('optMusic', 'music'); check('pauseMusic', 'music'); check('optSfx', 'sfx'); check('pauseSfx', 'sfx');
     document.querySelectorAll<HTMLInputElement>('input[name=diff]').forEach((r) => r.addEventListener('change', () => { a.settings({ diff: r.value as Difficulty }); onTap(); }));
     document.querySelectorAll<HTMLInputElement>('input[name=gfx]').forEach((r) => r.addEventListener('change', () => { a.settings({ gfx: r.value as Gfx }); onTap(); }));
+    document.querySelectorAll<HTMLInputElement>('input[name=tod]').forEach((r) => r.addEventListener('change', () => { a.settings({ tod: r.value as TimeOfDay }); onTap(); }));
   }
 
   // ---------- общие ----------
@@ -113,6 +115,8 @@ export class UI {
   settings(s: SaveData) {
     document.querySelectorAll<HTMLInputElement>('input[name=diff]').forEach((r) => { r.checked = r.value === s.diff; });
     document.querySelectorAll<HTMLInputElement>('input[name=gfx]').forEach((r) => { r.checked = r.value === s.gfx; });
+    document.querySelectorAll<HTMLInputElement>('input[name=tod]').forEach((r) => { r.checked = r.value === s.tod; });
+    $<HTMLInputElement>('optVibe').checked = s.vibrate;
     const set = (id: string, v: boolean) => { $<HTMLInputElement>(id).checked = v; };
     set('optQuiet', s.quiet); set('optFree', s.free);
     set('optMusic', s.music); set('pauseMusic', s.music); set('optSfx', s.sfx); set('pauseSfx', s.sfx);

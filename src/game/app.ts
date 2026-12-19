@@ -69,6 +69,7 @@ export class App {
     this.table = new PartyTable(store.storage, dateKey(new Date()));
     this.audio = new GameAudio(s);
     this.stage = new Stage($<HTMLCanvasElement>('game'));
+    this.stage.setTimeOfDay(s.tod);
     this.stage.setWorld(s.world);
     this.stage.setGfx(s.gfx); this.gfxShown = s.gfx;
     this.player = new Player(this.stage.scene);
@@ -134,6 +135,7 @@ export class App {
   private settingsChanged() {
     this.store.commit(); this.ui.settings(this.s); this.audio.apply();
     if (this.gfxShown !== this.s.gfx) { this.gfxShown = this.s.gfx; this.stage.setGfx(this.s.gfx); }
+    this.stage.setTimeOfDay(this.s.tod);
   }
   private gfxShown = '';
   private updateInset() {
@@ -341,8 +343,13 @@ export class App {
     this.ui.toggle('btnRecal', this.camera);
   }
 
+  /** Вибрация телефона, как кресло в 4D-кино. Браузеры без поддержки (iPhone) просто молчат. */
+  private buzz(p: number | number[]) { if (this.s.vibrate && 'vibrate' in navigator) try { navigator.vibrate(p); } catch { /* не поддерживается */ } }
+
   private onRun(e: RunEvent) {
     const { audio: { sfx }, ui, fx, run } = this;
+    const HAPTIC: Partial<Record<RunEvent['type'], number | number[]>> = { coin: 6, power: [25, 40, 25], shield: [60, 30, 60], hit: [90, 40, 160], jump: 14, duck: 14, step: 8 };
+    const h = HAPTIC[e.type]; if (h) this.buzz(h);
     switch (e.type) {
       case 'coin': sfx.coin(); fx.burst(e.x, e.y, e.z, 5); break;
       case 'power': sfx.power(); fx.burst(e.x, 1, 0, 10, powerColor(e.kind)); ui.toast(POWER_NAME[e.kind]); break;

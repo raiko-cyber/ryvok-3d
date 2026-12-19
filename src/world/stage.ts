@@ -3,7 +3,11 @@ import { damp } from '../util';
 import { autoTier, Post, skyEnvironment, SUN_DIR, type Gfx, type Tier } from './look';
 import { setMaxAnisotropy } from './materials';
 import { Scenery } from './scenery';
-import { worldById } from './worlds';
+import { nightOf, worldById } from './worlds';
+
+/** Время суток: «Авто» берёт ночь с 20:00 до 6:00 по часам устройства */
+export type TimeOfDay = 'auto' | 'day' | 'night';
+export const isNightNow = (d = new Date()) => d.getHours() >= 20 || d.getHours() < 6;
 
 export interface CamTarget {
   /** Положение игрока по X */
@@ -47,6 +51,8 @@ export class Stage {
   private tier: Tier = 2;
   private env: THREE.WebGLRenderTarget | null = null;
   private night = false;
+  private tod: TimeOfDay = 'auto';
+  private shownNight = false;
 
   constructor(canvas: HTMLCanvasElement) {
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }));
@@ -69,8 +75,17 @@ export class Stage {
   get rails() { return this.scenery.def.decor === 'city'; }
   get worldId() { return this.scenery.def.id; }
 
+  /** Сменить время суток; мир перестраивается, только если день и ночь действительно поменялись */
+  setTimeOfDay(t: TimeOfDay) {
+    this.tod = t;
+    if (this.scenery && this.wantsNight() !== this.shownNight) this.setWorld(this.scenery.def.id);
+  }
+  private wantsNight() { return this.tod === 'night' || (this.tod === 'auto' && isNightNow()); }
+
   setWorld(id: string) {
-    const W = worldById(id);
+    const base = worldById(id);
+    this.shownNight = this.wantsNight();
+    const W = this.shownNight ? nightOf(base) : base;
     this.scenery?.dispose();
     this.scenery = new Scenery(this.scene, W);
     this.hemi.color.set(W.hemi[0]); this.hemi.groundColor.set(W.hemi[1]);

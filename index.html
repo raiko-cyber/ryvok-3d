@@ -77,6 +77,12 @@
       <label><input type="radio" name="gfx" value="high">Максимум</label>
       <label><input type="radio" name="gfx" value="low">Быстрая</label>
     </div>
+    <h3>Время суток</h3>
+    <div class="seg" role="radiogroup" aria-label="Время суток">
+      <label><input type="radio" name="tod" value="auto">Авто</label>
+      <label><input type="radio" name="tod" value="day">День</label>
+      <label><input type="radio" name="tod" value="night">Ночь</label>
+    </div>
     <h3>Сложность</h3>
     <div class="seg" role="radiogroup" aria-label="Сложность">
       <label><input type="radio" name="diff" value="easy">Разминка</label>
@@ -87,6 +93,7 @@
     <label class="tog"><input type="checkbox" id="optFree"><span>Без проигрыша<small>столкновения не отнимают жизни</small></span></label>
     <label class="tog"><input type="checkbox" id="optMusic"><span>Музыка</span></label>
     <label class="tog"><input type="checkbox" id="optSfx"><span>Звуки</span></label>
+    <label class="tog"><input type="checkbox" id="optVibe"><span>Вибрация<small>телефон дрожит при ударе, прыжке и бонусах (Android)</small></span></label>
     <button class="sec hidden" id="btnInstall" style="width:100%;margin-top:6px">Установить игру на устройство</button>
     <p class="note">Рекорд: <b id="bestMenu">0</b>. Без камеры: <kbd>←</kbd><kbd>→</kbd> дорожка, <kbd>↑</kbd> прыжок, <kbd>↓</kbd> присед, на телефоне — свайпы.</p>
     <div class="row"><button class="pri" id="setBack">Готово</button></div>

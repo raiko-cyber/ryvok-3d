@@ -31,12 +31,14 @@ export const glowTex = () => (glow ??= canvasTex(64, 64, (x) => {
   x.fillStyle = g; x.fillRect(0, 0, 64, 64);
 }));
 
-/** Красит геометрию в один цвет по вершинам — чтобы потом склеить детали в один меш. */
-export function paint(geo: THREE.BufferGeometry, hex: string): THREE.BufferGeometry {
+/** Красит геометрию в один цвет по вершинам — чтобы потом склеить детали в один меш.
+ *  surf — вид поверхности для шейдера города (см. surfaces.ts): 0 — просто краска. */
+export function paint(geo: THREE.BufferGeometry, hex: string, surf = 0): THREE.BufferGeometry {
   const g = geo.index ? geo.toNonIndexed() : geo;
   g.deleteAttribute('uv');
   const c = new THREE.Color(hex), n = g.attributes.position!.count, a = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) c.toArray(a, i * 3);
   g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+  g.setAttribute('surf', new THREE.BufferAttribute(new Float32Array(n).fill(surf), 1));
   return g;
 }

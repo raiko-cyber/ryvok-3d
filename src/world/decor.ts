@@ -4,6 +4,7 @@ import { ROAD_W } from '../game/balance';
 import { pick, rnd } from '../util';
 import { BIG, CITY_KINDS, cityBuilder, type Theme } from './cities';
 import { paint } from './materials';
+import { cityMaterial, SURF } from './surfaces';
 import type { WorldDef } from './worlds';
 
 /** Свои предметы есть у каждого мира; у городов мира — ещё и в cities.ts */
@@ -44,17 +45,23 @@ let houseNo = 0;
 function buildKind(kind: Kind, night: boolean): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   /** glow > 1 — деталь светится ночью */
-  const add = (g: THREE.BufferGeometry, color: string, glow = 1) => {
-    const p = paint(g, color);
+  const add = (g: THREE.BufferGeometry, color: string, glow = 1, surf = 0) => {
+    const p = paint(g, color, surf);
     if (glow !== 1) { const a = p.attributes.color!.array as Float32Array; for (let i = 0; i < a.length; i++) a[i]! *= glow; }
     parts.push(p);
   };
-  const box = (w: number, h: number, d: number, x: number, y: number, z: number, c: string, glow = 1) => add(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c, glow);
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number, c: string, glow = 1, surf = 0) => add(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c, glow, surf);
   const city = cityBuilder(kind);
-  if (city) { city({ add, box, night, n: houseNo++ }); return finish(parts); }
+  if (city) {
+    // s — поверхность по умолчанию: строитель может переключить её перед серией деталей
+    const kit = { night, n: houseNo++, s: 0 as number,
+      add: (g: THREE.BufferGeometry, c: string, glow = 1, surf?: number) => add(g, c, glow, surf ?? kit.s),
+      box: (w: number, h: number, d: number, x: number, y: number, z: number, c: string, glow = 1, surf?: number) => box(w, h, d, x, y, z, c, glow, surf ?? kit.s) };
+    city(kit); return finish(parts);
+  }
   if (kind === 'house' || kind === 'tower') { building(kind === 'tower', night, houseNo++, box, add); return finish(parts); }
   if (kind === 'lamp') {
-    box(0.24, 0.3, 0.24, 0, 0.15, 0, '#2c5f7c'); box(0.1, 3.4, 0.1, 0, 1.8, 0, '#2c5f7c'); box(0.95, 0.08, 0.08, 0.42, 3.5, 0, '#2c5f7c');
+    box(0.24, 0.3, 0.24, 0, 0.15, 0, '#2c5f7c', 1, SURF.metal); box(0.1, 3.4, 0.1, 0, 1.8, 0, '#2c5f7c', 1, SURF.metal); box(0.95, 0.08, 0.08, 0.42, 3.5, 0, '#2c5f7c', 1, SURF.metal);
     add(new THREE.SphereGeometry(0.17, 8, 6).scale(1.5, 0.7, 1).translate(0.82, 3.42, 0), '#ffe9a8', night ? 6 : 1.2);
     return finish(parts);
   }
@@ -62,7 +69,7 @@ function buildKind(kind: Kind, night: boolean): THREE.BufferGeometry {
     const c = pick(['#3fae5a', '#57bd4f']), h = rnd(1.1, 1.5);
     add(new THREE.CylinderGeometry(0.1, 0.15, h, 6).translate(0, h / 2, 0), '#8a5a3a');
     box(0.8, 0.22, 0.8, 0, 0.11, 0, '#e9dfd0');
-    for (const [x, y, z, r] of [[0, 0.75, 0, 0.82], [0.45, 0.35, 0.2, 0.58], [-0.42, 0.4, -0.2, 0.6], [0.05, 1.3, -0.1, 0.5]] as const) add(new THREE.IcosahedronGeometry(r, 1).translate(x, h + y, z), c);
+    for (const [x, y, z, r] of [[0, 0.75, 0, 0.82], [0.45, 0.35, 0.2, 0.58], [-0.42, 0.4, -0.2, 0.6], [0.05, 1.3, -0.1, 0.5]] as const) add(new THREE.IcosahedronGeometry(r, 1).translate(x, h + y, z), c, 1, SURF.leaves);
     return finish(parts);
   }
   if (kind === 'bench') {
@@ -120,8 +127,8 @@ function buildKind(kind: Kind, night: boolean): THREE.BufferGeometry {
     add(at(new THREE.CylinderGeometry(0.12, 0.17, h * 0.28, 6), 0, h * 0.13), '#6b4a32');
     for (let i = 0; i < 3; i++) {
       const r = (1 - i * 0.25) * h * 0.28, y = h * (0.25 + i * 0.22);
-      add(at(new THREE.ConeGeometry(r, h * 0.36, 8), 0, y + h * 0.18), c);
-      add(at(new THREE.ConeGeometry(r * 0.58, h * 0.21, 8), 0, y + h * 0.262), '#f8fbff');
+      add(at(new THREE.ConeGeometry(r, h * 0.36, 8), 0, y + h * 0.18), c, 1, SURF.leaves);
+      add(at(new THREE.ConeGeometry(r * 0.58, h * 0.21, 8), 0, y + h * 0.262), '#f8fbff', 1, SURF.leaves);
     }
   } else {
     add(at(new THREE.SphereGeometry(1, 10, 6).scale(1.5, 0.32, 1), 0, 0.02), '#ffffff');
@@ -134,7 +141,7 @@ export function landmark(kind: string, night: boolean, fog: string, haze: number
   houseNo = 0;
   const g = buildKind(kind, night), a = g.attributes.color!.array as Float32Array, f = new THREE.Color(fog);
   for (let i = 0; i < a.length; i += 3) { a[i] = a[i]! * (1 - haze) + f.r * haze; a[i + 1] = a[i + 1]! * (1 - haze) + f.g * haze; a[i + 2] = a[i + 2]! * (1 - haze) + f.b * haze; }
-  return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.92, fog: false }));
+  return new THREE.Mesh(g, cityMaterial({ fog: false }));
 }
 function finish(parts: THREE.BufferGeometry[]) {
   const merged = mergeGeometries(parts)!;
@@ -142,24 +149,27 @@ function finish(parts: THREE.BufferGeometry[]) {
   return merged;
 }
 
-type Box = (w: number, h: number, d: number, x: number, y: number, z: number, c: string, glow?: number) => void;
+type Box = (w: number, h: number, d: number, x: number, y: number, z: number, c: string, glow?: number, surf?: number) => void;
 /** Дом фасадом к +X: этажи, окна, балконы, на первом этаже лавка с навесом, на торце — узор из ромбов. */
-function building(tower: boolean, night: boolean, n: number, box: Box, add: (g: THREE.BufferGeometry, c: string, glow?: number) => void) {
+function building(tower: boolean, night: boolean, n: number, box: Box, add: (g: THREE.BufferGeometry, c: string, glow?: number, surf?: number) => void) {
   const color = HOUSE_COLORS[n % HOUSE_COLORS.length]!, trim = '#fff4e2', accent = HOUSE_COLORS[(n + 2) % HOUSE_COLORS.length]!;
   const floors = tower ? 9 + (n % 3) * 2 : 3 + (n % 3), fh = 1.5, base = 1.9, w = 6, len = tower ? 10 : 10.6, h = base + floors * fh, cols = 6;
-  box(w, h, len, 0, h / 2, 0, color);
+  box(w, h, len, 0, h / 2, 0, color, 1, SURF.plaster);
   box(w + 0.4, 0.3, len + 0.4, 0, h + 0.1, 0, trim);
   box(w + 0.16, 0.16, len + 0.16, 0, base, 0, trim);
   if (tower) box(2.4, 1.4, 3, 0, h + 0.8, 0, trim);
   else if (n % 2) { add(new THREE.SphereGeometry(1.25, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2).translate(w / 2 - 1.6, h + 0.2, 0), '#2aa7b8'); add(new THREE.ConeGeometry(0.1, 0.7, 6).translate(w / 2 - 1.6, h + 1.7, 0), '#ffc83d'); }
   const lit = () => night && Math.random() < 0.6;
-  const pane = (g: THREE.BufferGeometry) => { const on = lit(); add(g, on ? pick(['#ffd98a', '#ffc46b', '#fff0c2']) : night ? '#39406f' : pick(['#5aa9d6', '#6fb9e0', '#4d9ac9']), on ? 3.2 : 1); };
+  const pane = (g: THREE.BufferGeometry) => { const on = lit(); add(g, on ? pick(['#ffd98a', '#ffc46b', '#fff0c2']) : night ? '#39406f' : pick(['#5aa9d6', '#6fb9e0', '#4d9ac9']), on ? 3.2 : 1, on ? 0 : SURF.glass); };
   for (let f = 0; f < floors; f++) {
     const y = base + f * fh + fh * 0.52;
     for (let c = 0; c < cols; c++) {
       const z = (c - (cols - 1) / 2) * (len / cols);
       add(new THREE.PlaneGeometry(1.06, 1.04).rotateY(Math.PI / 2).translate(w / 2 + 0.02, y, z), trim);
       pane(new THREE.PlaneGeometry(0.86, 0.84).rotateY(Math.PI / 2).translate(w / 2 + 0.04, y, z));
+      // подоконник и откосы: окно утоплено в стену
+      box(0.24, 0.08, 1.2, w / 2 + 0.12, y - 0.57, z, trim);
+      for (const s of [-1, 1]) box(0.14, 1.04, 0.08, w / 2 + 0.07, y, z + s * 0.57, trim);
       if (!tower && (c + f + n) % 3 === 0) { box(0.6, 0.45, 1.25, w / 2 + 0.3, y - 0.45, z, accent); }
     }
     for (const s of [-1, 1]) for (const x of [-1.9, 1.9]) pane(new THREE.PlaneGeometry(0.8, 0.84).rotateY(s < 0 ? Math.PI : 0).translate(x, y, s * (len / 2 + 0.02)));
@@ -184,7 +194,7 @@ export class Decor {
   readonly group = new THREE.Group();
   private items: Item[] = [];
   private meshes: THREE.InstancedMesh[] = [];
-  private material = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.92 });
+  private material = cityMaterial();
   private m = new THREE.Matrix4();
   private q = new THREE.Quaternion();
   private p = new THREE.Vector3();

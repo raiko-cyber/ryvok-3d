@@ -4,6 +4,8 @@ import { LANE, ROAD_W } from '../game/balance';
 import { mixHex, rnd, seeded } from '../util';
 import { LANDMARKS } from './cities';
 import { Decor, landmark } from './decor';
+import { Life } from './life';
+import { cityClock, tileTexture } from './surfaces';
 import { canvasTex, glowTex } from './materials';
 import type { WorldDef } from './worlds';
 
@@ -25,6 +27,9 @@ export class Scenery {
   private decor: Decor;
   private clouds: THREE.Sprite[] = [];
   private snow: THREE.Points | null = null;
+  private rain: THREE.LineSegments | null = null;
+  private life: Life | null = null;
+  private walkTex: THREE.Texture | null = null;
 
   constructor(private scene: THREE.Scene, readonly def: WorldDef) {
     const W = def;
@@ -44,11 +49,13 @@ export class Scenery {
     const city = W.decor === 'city';
     this.roadTex = city ? this.makeRailTex(W.asphalt) : this.makeRoadTex(W.asphalt);
     this.roadTex.repeat.set(1, 25);
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W, 200), new THREE.MeshStandardMaterial({ map: this.roadTex, roughness: 0.85 }));
+    const wet = W.weather === 'rain';
+    // мокрый асфальт гладкий: в нём отражается небо и огни
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W, 200), new THREE.MeshStandardMaterial({ map: this.roadTex, roughness: wet ? 0.28 : 0.85, metalness: wet ? 0.15 : 0 }));
     road.rotation.x = -Math.PI / 2; road.position.set(0, 0, -90); road.receiveShadow = true;
     this.group.add(ground, road);
 
-    if (city) this.street(!!W.night);
+    if (city) this.street(!!W.night, wet);
     const snowy = W.decor === 'snow', peaky = W.decor !== 'desert';
     this.hills(-232, mixHex(W.hills[0], W.fog, 0.45), 11, peaky, city ? 26 : 14, city ? 58 : 40);
     this.hills(-205, mixHex(W.hills[1], W.fog, 0.3), 37, peaky, city ? 12 : 8, city ? 34 : 26);
@@ -56,6 +63,8 @@ export class Scenery {
     if (snowy) this.makeSnow();
     this.decor = new Decor(W.decor, W.night, W.theme);
     this.group.add(this.decor.group);
+    if (city) { this.life = new Life(!!W.night); this.group.add(this.life.group); }
+    if (wet) this.makeRain();
     if (W.theme) for (const L of LANDMARKS[W.theme]) {
       const m = landmark(L.kind, !!W.night, W.fog, 0.28);
       m.position.set(L.x, 0, L.z); m.scale.setScalar(L.s); m.rotation.y = L.ry;
@@ -91,16 +100,20 @@ export class Scenery {
   }
 
   /** Рельсы, бордюры и тротуары: неподвижные полосы, движение видно по шпалам и домам */
-  private street(night: boolean) {
-    const strip = (w: number, h: number, xs: number[], y: number, color: string, shiny = false) => {
+  private street(night: boolean, wet: boolean) {
+    const strip = (w: number, h: number, xs: number[], y: number, color: string, shiny = false, m?: THREE.Material) => {
       const g = mergeGeometries(xs.map((x) => new THREE.BoxGeometry(w, h, 200).translate(x, y, -90)))!;
-      const o = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: shiny ? 0.28 : 0.9, metalness: shiny ? 0.9 : 0 }));
+      const o = new THREE.Mesh(g, m ?? new THREE.MeshStandardMaterial({ color, roughness: shiny ? 0.28 : wet ? 0.35 : 0.9, metalness: shiny ? 0.9 : 0 }));
       o.receiveShadow = true; this.group.add(o);
     };
     strip(0.07, 0.1, [-1, 0, 1].flatMap((l) => [l * LANE - 0.36, l * LANE + 0.36]), 0.05, night ? '#b9b6e6' : '#dfe6ee', true);
     const e = ROAD_W / 2;
     strip(0.22, 0.24, [-e - 0.05, e + 0.05], 0.1, '#ffc83d');
-    strip(3.6, 0.12, [-e - 1.95, e + 1.95], 0.02, night ? '#6d6590' : '#efe2cd');
+    // тротуар из плитки 60 см: рельеф швов и движение плитки при беге
+    const walk = night ? '#6d6590' : '#efe2cd';
+    this.walkTex = tileTexture(walk, mixHex(walk, '#000000', 0.25));
+    this.walkTex.repeat.set(6, 200 / 0.6);
+    strip(3.6, 0.12, [-e - 1.95, e + 1.95], 0.02, walk, false, new THREE.MeshStandardMaterial({ map: this.walkTex, bumpMap: this.walkTex, bumpScale: 1.2, roughness: wet ? 0.3 : 0.88 }));
   }
 
   private hills(z: number, color: string, seed: number, peaky: boolean, hmin: number, hmax: number) {
@@ -164,6 +177,20 @@ export class Scenery {
     }
   }
 
+  /** Дождь: косые струи вокруг камеры */
+  private makeRain() {
+    const n = 900, pos = new Float32Array(n * 6);
+    for (let i = 0; i < n; i++) {
+      const x = rnd(-18, 18), y = rnd(0, 16), z = rnd(-52, 8);
+      pos.set([x, y, z, x + 0.04, y + 0.55, z - 0.12], i * 6);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    this.rain = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#cfd8ff', transparent: true, opacity: 0.35, depthWrite: false }));
+    this.rain.frustumCulled = false;
+    this.group.add(this.rain);
+  }
+
   private makeSnow() {
     const n = 700, pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { pos[i * 3] = rnd(-22, 22); pos[i * 3 + 1] = rnd(0, 14); pos[i * 3 + 2] = rnd(-60, 8); }
@@ -176,6 +203,20 @@ export class Scenery {
 
   /** dz — на сколько метров трасса проехала за кадр */
   update(dt: number, dz: number, time: number, camX: number) {
+    cityClock.uTime.value = time;
+    this.life?.update(dt, dz, time);
+    if (this.walkTex) this.walkTex.offset.y = (this.walkTex.offset.y + dz / 0.6) % 1;
+    if (this.rain) {
+      const p = this.rain.geometry.attributes.position as THREE.BufferAttribute, a = p.array as Float32Array;
+      for (let i = 0; i < a.length; i += 6) {
+        const fall = dt * 22;
+        a[i + 1]! -= fall; a[i + 4]! -= fall; a[i + 2]! += dz; a[i + 5]! += dz;
+        if (a[i + 1]! < 0) { a[i + 1]! += 16; a[i + 4]! += 16; }
+        if (a[i + 2]! > 8) { a[i + 2]! -= 60; a[i + 5]! -= 60; }
+      }
+      p.needsUpdate = true;
+      this.rain.position.x = camX;
+    }
     this.roadTex.offset.y = (this.roadTex.offset.y + dz / 8) % 1;
     this.groundTex.offset.y = (this.groundTex.offset.y + dz / 11.25) % 1;
     if (dz) this.decor.update(dz);
@@ -197,6 +238,8 @@ export class Scenery {
   dispose() {
     this.scene.remove(this.group);
     this.decor.dispose();
+    this.life?.dispose();
+    if (this.rain) { this.rain.geometry.dispose(); (this.rain.material as THREE.Material).dispose(); }
     this.sky.dispose();
     this.group.traverse((o) => {
       const m = o as THREE.Mesh;
