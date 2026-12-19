@@ -21,8 +21,11 @@ export interface SaveData {
 
 export const SAVE_KEY = 'ryvok3d-save';
 
+/** Бесплатные миры открыты всем сразу */
+const FREE = () => WORLDS.filter((w) => w.price === 0).map((w) => w.id);
+
 export const defaults = (): SaveData => ({
-  coins: 0, best: 0, owned: ['aya'], char: 'aya', worlds: ['city', 'canyon'], world: 'city', missions: [], ach: {},
+  coins: 0, best: 0, owned: ['aya'], char: 'aya', worlds: FREE(), world: 'city', missions: [], ach: {},
   totals: { runs: 0, jumps: 0, squats: 0, steps: 0, dist: 0, coins: 0, time: 0 },
   daily: { last: '', streak: 0 },
   music: true, sfx: true, mute: false, quiet: false, free: false, diff: 'norm', gfx: 'auto', camera: '',
@@ -44,6 +47,7 @@ export function sanitize(raw: unknown): SaveData {
   // город появился позже: у старых сохранений открываем его и сразу показываем
   const seenCity = worlds.includes('city');
   if (!seenCity) worlds.unshift('city');
+  for (const id of FREE()) if (!worlds.includes(id)) worlds.push(id);
   const t = isObj(raw.totals) ? raw.totals : {}, daily = isObj(raw.daily) ? raw.daily : {};
   const totals = { ...d.totals };
   for (const k of Object.keys(totals) as (keyof Totals)[]) totals[k] = num(t[k], 0);

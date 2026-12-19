@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LANE, ROAD_W } from '../game/balance';
 import { mixHex, rnd, seeded } from '../util';
-import { Decor } from './decor';
+import { LANDMARKS } from './cities';
+import { Decor, landmark } from './decor';
 import { canvasTex, glowTex } from './materials';
 import type { WorldDef } from './worlds';
 
@@ -53,8 +54,13 @@ export class Scenery {
     this.hills(-205, mixHex(W.hills[1], W.fog, 0.3), 37, peaky, city ? 12 : 8, city ? 34 : 26);
     this.skyObjects();
     if (snowy) this.makeSnow();
-    this.decor = new Decor(W.decor, W.night);
+    this.decor = new Decor(W.decor, W.night, W.theme);
     this.group.add(this.decor.group);
+    if (W.theme) for (const L of LANDMARKS[W.theme]) {
+      const m = landmark(L.kind, !!W.night, W.fog, 0.28);
+      m.position.set(L.x, 0, L.z); m.scale.setScalar(L.s); m.rotation.y = L.ry;
+      this.group.add(m);
+    }
     scene.add(this.group);
   }
 
@@ -100,6 +106,19 @@ export class Scenery {
   private hills(z: number, color: string, seed: number, peaky: boolean, hmin: number, hmax: number) {
     const R = seeded(seed), sh = new THREE.Shape(), caps: [number, number, number][] = [];
     sh.moveTo(-340, -2);
+    // Силуэт города вместо гор: прямоугольники разной высоты, кое-где шпили
+    if (this.def.horizon === 'skyline') {
+      for (let x = -340; x < 340;) {
+        const w = 5 + R() * 12, top = hmin * 0.45 + R() * (hmax - hmin) * 0.7;
+        sh.lineTo(x, top);
+        if (R() > 0.8) { sh.lineTo(x + w * 0.45, top); sh.lineTo(x + w * 0.5, top + 6 + R() * 8); sh.lineTo(x + w * 0.55, top); }
+        sh.lineTo(x + w, top); x += w;
+      }
+      sh.lineTo(340, -2);
+      const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({ color, fog: false }));
+      m.position.z = z; this.group.add(m);
+      return;
+    }
     for (let x = -340; x < 340;) {
       const w = (14 + R() * 28) * (this.def.decor === 'city' ? 3 : 1);
       if (peaky) {

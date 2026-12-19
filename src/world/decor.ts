@@ -2,11 +2,13 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ROAD_W } from '../game/balance';
 import { pick, rnd } from '../util';
+import { BIG, CITY_KINDS, cityBuilder, type Theme } from './cities';
 import { paint } from './materials';
 import type { WorldDef } from './worlds';
 
-type Kind = 'cactus' | 'rock' | 'bush' | 'mesa' | 'pine' | 'srock' | 'drift' | 'house' | 'tower' | 'lamp' | 'tree' | 'yurt' | 'tulips' | 'bench';
-interface KindDef { kind: Kind; count: number; variants: number; near: number; far: number; scale: [number, number];
+/** Свои предметы есть у каждого мира; у городов мира — ещё и в cities.ts */
+type Kind = string;
+export interface KindDef { kind: Kind; count: number; variants: number; near: number; far: number; scale: [number, number];
   /** Стоит ровным рядом вдоль улицы лицом к дороге на расстоянии near */
   row?: boolean }
 
@@ -48,6 +50,8 @@ function buildKind(kind: Kind, night: boolean): THREE.BufferGeometry {
     parts.push(p);
   };
   const box = (w: number, h: number, d: number, x: number, y: number, z: number, c: string, glow = 1) => add(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c, glow);
+  const city = cityBuilder(kind);
+  if (city) { city({ add, box, night, n: houseNo++ }); return finish(parts); }
   if (kind === 'house' || kind === 'tower') { building(kind === 'tower', night, houseNo++, box, add); return finish(parts); }
   if (kind === 'lamp') {
     box(0.24, 0.3, 0.24, 0, 0.15, 0, '#2c5f7c'); box(0.1, 3.4, 0.1, 0, 1.8, 0, '#2c5f7c'); box(0.95, 0.08, 0.08, 0.42, 3.5, 0, '#2c5f7c');
@@ -125,6 +129,13 @@ function buildKind(kind: Kind, night: boolean): THREE.BufferGeometry {
   }
   return finish(parts);
 }
+/** Знаменитое здание для горизонта: чуть растворено в дымке и не зависит от тумана сцены */
+export function landmark(kind: string, night: boolean, fog: string, haze: number): THREE.Mesh {
+  houseNo = 0;
+  const g = buildKind(kind, night), a = g.attributes.color!.array as Float32Array, f = new THREE.Color(fog);
+  for (let i = 0; i < a.length; i += 3) { a[i] = a[i]! * (1 - haze) + f.r * haze; a[i + 1] = a[i + 1]! * (1 - haze) + f.g * haze; a[i + 2] = a[i + 2]! * (1 - haze) + f.b * haze; }
+  return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.92, fog: false }));
+}
 function finish(parts: THREE.BufferGeometry[]) {
   const merged = mergeGeometries(parts)!;
   merged.computeVertexNormals();
@@ -180,13 +191,13 @@ export class Decor {
   private sv = new THREE.Vector3();
   private up = new THREE.Vector3(0, 1, 0);
 
-  constructor(type: WorldDef['decor'], night = false) {
+  constructor(type: WorldDef['decor'], night = false, theme?: Theme) {
     houseNo = 0;
-    for (const def of KINDS[type]) {
+    for (const def of theme ? CITY_KINDS[theme] : KINDS[type]) {
       const per = Math.ceil(def.count / def.variants), slots = (per * def.variants) / 2;
       for (let v = 0; v < def.variants; v++) {
         const mesh = new THREE.InstancedMesh(buildKind(def.kind, night), this.material, per);
-        mesh.castShadow = !['mesa', 'drift', 'house', 'tower', 'tulips'].includes(def.kind);
+        mesh.castShadow = !['mesa', 'drift', 'house', 'tower', 'tulips'].includes(def.kind) && !BIG.has(def.kind);
         mesh.frustumCulled = false;
         mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         this.group.add(mesh); this.meshes.push(mesh);
