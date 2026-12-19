@@ -88,7 +88,7 @@ export class Scenery {
   private street(night: boolean) {
     const strip = (w: number, h: number, xs: number[], y: number, color: string, shiny = false) => {
       const g = mergeGeometries(xs.map((x) => new THREE.BoxGeometry(w, h, 200).translate(x, y, -90)))!;
-      const o = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: shiny ? 0.3 : 0.9, metalness: shiny ? 0.35 : 0 }));
+      const o = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: shiny ? 0.28 : 0.9, metalness: shiny ? 0.9 : 0 }));
       o.receiveShadow = true; this.group.add(o);
     };
     strip(0.07, 0.1, [-1, 0, 1].flatMap((l) => [l * LANE - 0.36, l * LANE + 0.36]), 0.05, night ? '#b9b6e6' : '#dfe6ee', true);

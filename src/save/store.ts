@@ -1,6 +1,7 @@
 import { CHARS } from '../player/characters';
 import { WORLDS } from '../world/worlds';
 import type { Difficulty } from '../game/balance';
+import type { Gfx } from '../world/look';
 
 export interface Totals { runs: number; jumps: number; squats: number; steps: number; dist: number; coins: number; time: number }
 export interface SaveData {
@@ -12,6 +13,8 @@ export interface SaveData {
   daily: { last: string; streak: number };
   music: boolean; sfx: boolean; mute: boolean;
   quiet: boolean; free: boolean; diff: Difficulty;
+  /** Качество графики */
+  gfx: Gfx;
   /** Последняя выбранная камера */
   camera: string;
 }
@@ -22,7 +25,7 @@ export const defaults = (): SaveData => ({
   coins: 0, best: 0, owned: ['aya'], char: 'aya', worlds: ['city', 'canyon'], world: 'city', missions: [], ach: {},
   totals: { runs: 0, jumps: 0, squats: 0, steps: 0, dist: 0, coins: 0, time: 0 },
   daily: { last: '', streak: 0 },
-  music: true, sfx: true, mute: false, quiet: false, free: false, diff: 'norm', camera: '',
+  music: true, sfx: true, mute: false, quiet: false, free: false, diff: 'norm', gfx: 'auto', camera: '',
 });
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -55,6 +58,7 @@ export function sanitize(raw: unknown): SaveData {
     music: bool(raw.music, d.music), sfx: bool(raw.sfx, d.sfx), mute: bool(raw.mute, d.mute),
     quiet: bool(raw.quiet, d.quiet), free: bool(raw.free, d.free),
     diff: raw.diff === 'easy' || raw.diff === 'hot' ? raw.diff : 'norm',
+    gfx: raw.gfx === 'high' || raw.gfx === 'low' ? raw.gfx : 'auto',
     camera: typeof raw.camera === 'string' ? raw.camera : '',
   };
 }

@@ -10,6 +10,7 @@ import { missionById, needsCamera } from '../save/missions';
 import { PartyTable, type Turn } from '../save/party';
 import type { SaveData } from '../save/store';
 import { fmtTime } from '../util';
+import type { Gfx } from '../world/look';
 import { WORLDS } from '../world/worlds';
 import { COIN, heartSVG, LOCK, medalSVG, POWER_ICON, worldSVG } from './icons';
 
@@ -35,7 +36,7 @@ export interface Actions {
   party(): void; nextTurn(): void; clearParty(): void; switchCamera(): void;
   pause(): void; toggleMute(): void; claim(): void; claimAndMenu(): void; install(): void;
   shopPick(i: number): void; shopStep(d: number): void; shopBuy(): void; shopWorld(id: string): void; shopTab(t: 'chars' | 'worlds'): void;
-  settings(change: Partial<Pick<SaveData, 'diff' | 'quiet' | 'free' | 'music' | 'sfx'>>): void;
+  settings(change: Partial<Pick<SaveData, 'diff' | 'gfx' | 'quiet' | 'free' | 'music' | 'sfx'>>): void;
 }
 
 /** Вся работа с DOM. Игровых решений не принимает: нажатия уходят в actions. */
@@ -66,6 +67,7 @@ export class UI {
     check('optQuiet', 'quiet'); check('optFree', 'free');
     check('optMusic', 'music'); check('pauseMusic', 'music'); check('optSfx', 'sfx'); check('pauseSfx', 'sfx');
     document.querySelectorAll<HTMLInputElement>('input[name=diff]').forEach((r) => r.addEventListener('change', () => { a.settings({ diff: r.value as Difficulty }); onTap(); }));
+    document.querySelectorAll<HTMLInputElement>('input[name=gfx]').forEach((r) => r.addEventListener('change', () => { a.settings({ gfx: r.value as Gfx }); onTap(); }));
   }
 
   // ---------- общие ----------
@@ -110,6 +112,7 @@ export class UI {
   }
   settings(s: SaveData) {
     document.querySelectorAll<HTMLInputElement>('input[name=diff]').forEach((r) => { r.checked = r.value === s.diff; });
+    document.querySelectorAll<HTMLInputElement>('input[name=gfx]').forEach((r) => { r.checked = r.value === s.gfx; });
     const set = (id: string, v: boolean) => { $<HTMLInputElement>(id).checked = v; };
     set('optQuiet', s.quiet); set('optFree', s.free);
     set('optMusic', s.music); set('pauseMusic', s.music); set('optSfx', s.sfx); set('pauseSfx', s.sfx);

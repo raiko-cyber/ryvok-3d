@@ -24,7 +24,7 @@ export class TrackView {
       paint(new THREE.CylinderGeometry(0.25, 0.25, 0.06, 24).rotateX(Math.PI / 2), '#ffd23f'),
       paint(new THREE.CylinderGeometry(0.17, 0.17, 0.08, 20).rotateX(Math.PI / 2), '#f0a91a'),
     ])!;
-    this.coins = new THREE.InstancedMesh(coin, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.1, emissive: '#ffb000', emissiveIntensity: 0.28 }), MAX_COINS);
+    this.coins = new THREE.InstancedMesh(coin, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.85, emissive: '#ffb000', emissiveIntensity: 0.15 }), MAX_COINS);
     this.coins.castShadow = true; this.coins.frustumCulled = false; this.coins.count = 0;
     this.coins.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     scene.add(this.coins);

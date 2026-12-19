@@ -70,6 +70,7 @@ export class App {
     this.audio = new GameAudio(s);
     this.stage = new Stage($<HTMLCanvasElement>('game'));
     this.stage.setWorld(s.world);
+    this.stage.setGfx(s.gfx); this.gfxShown = s.gfx;
     this.player = new Player(this.stage.scene);
     this.track = new TrackView(this.stage.scene);
     this.fx = new Effects(this.stage.scene);
@@ -130,7 +131,11 @@ export class App {
     };
     setupPwa((can) => ui.toggle('btnInstall', can));
   }
-  private settingsChanged() { this.store.commit(); this.ui.settings(this.s); this.audio.apply(); }
+  private settingsChanged() {
+    this.store.commit(); this.ui.settings(this.s); this.audio.apply();
+    if (this.gfxShown !== this.s.gfx) { this.gfxShown = this.s.gfx; this.stage.setGfx(this.s.gfx); }
+  }
+  private gfxShown = '';
   private updateInset() {
     const p = this.state === 'menu' ? 'pMenu' : this.state === 'shop' ? 'pShop' : null;
     const i = p ? this.ui.insetFor(p) : { x: 0, y: 0 };
