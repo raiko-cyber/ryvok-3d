@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Рывок 3D — игра-тренировка с камерой</title>
 <meta name="description" content="3D-раннер, где джойстик — ты сам: шагай в стороны, прыгай и приседай перед камерой.">
-<meta name="theme-color" content="#2a1e2e">
+<meta name="theme-color" content="#241a2b">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Рывок 3D">
@@ -16,7 +16,7 @@
 <body>
 <canvas id="game"></canvas>
 
-<div id="boot"><div><h1>Рывок</h1><p id="bootTxt">Загружаю игру…</p><div class="spin"></div></div></div>
+<div id="boot"><div class="boot-in"><div class="logo"><h1 data-t="Рывок">Рывок</h1><span>3D</span></div><p id="bootTxt">Загружаю игру…</p><div class="spin"></div></div></div>
 
 <div id="hud" class="hidden">
   <div class="hl">
@@ -52,11 +52,12 @@
 <div id="ov" class="hidden">
   <!-- ГЛАВНЫЙ ЭКРАН -->
   <div class="lobby hidden" id="pMenu">
-    <div class="logo"><h1>Рывок</h1><span>3D</span></div>
+    <div class="rays" aria-hidden="true"></div>
+    <div class="logo"><h1 data-t="Рывок">Рывок</h1><span>3D</span></div>
     <aside class="quests"><h3>Задания</h3><ul id="lobbyMis"></ul></aside>
     <div class="dock">
       <button class="who" id="whoBtn"><span class="ava" id="whoAva"></span><span><b id="whoName"></b><small>Сменить персонажа</small></span></button>
-      <div class="play"><button class="alt" id="btnParty">По очереди</button><button class="go" id="btnCam"><b>Играть</b><small>с камерой</small></button><button class="alt" id="btnKeys">Без камеры</button></div>
+      <div class="play"><button class="alt" id="btnParty">По очереди</button><button class="go" id="btnCam"><svg class="tri" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.2c0-1 1.1-1.6 2-1.1l9.4 6.2c.8.5.8 1.7 0 2.2l-9.4 6.2c-.9.6-2-.1-2-1.1z"/></svg><span><b>Играть</b><small>с камерой</small></span></button><button class="alt" id="btnKeys">Без камеры</button></div>
       <nav class="nav">
         <button id="btnShop"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="10" r="6" fill="#ffc83d"/><path d="M4 29c0-7 5-11 12-11s12 4 12 11z" fill="#ff5a36"/></svg>Персонажи</button>
         <button id="btnWorlds"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 28V13l8-6 8 6v15z" fill="#4fc3c7"/><path d="M17 28V9h12v19z" fill="#ffc83d"/><path d="M8 16h5v5H8zM21 13h4v4h-4zM21 20h4v4h-4z" fill="#fff8ef"/></svg>Миры</button>
