@@ -239,11 +239,11 @@ export class UI {
     const kcal = Math.round(t.jumps * 0.25 + t.squats * 0.35 + t.steps * 0.12 + (t.time / 60) * 3);
     $('oGrid').style.gridTemplateColumns = cam ? 'repeat(auto-fit,minmax(140px,1fr))' : '';
     $('oGrid').innerHTML = tiles(cam
-      ? [[t.jumps, r.opts.quiet ? 'руки вверх' : 'прыжков'], [t.squats, 'приседаний'], [t.steps, 'шагов в сторону'], [fmtTime(t.time), 'в движении'], ['≈ ' + kcal, 'ккал, примерно'], [tr('{n} м', { n: Math.floor(r.dist) }), tr('и {n} монет', { n: r.coins })], ...street]
-      : [[tr('{n} м', { n: Math.floor(r.dist) }), 'пробежено'], [r.coins, 'монет'], [t.pu, 'бонусов'], [fmtTime(r.time), 'время'], ...street]);
+      ? [[t.jumps, r.opts.quiet ? 'руки вверх' : 'прыжков'], [t.squats, 'приседаний'], [t.steps, 'шагов в сторону'], [fmtTime(t.time), 'в движении'], ['≈ ' + kcal, 'ккал, примерно'], [tr('{n} м', { n: Math.floor(r.dist) }), tr('и {n} монет', { n: r.coins })]]
+      : [[tr('{n} м', { n: Math.floor(r.dist) }), 'пробежено'], [r.coins, 'монет'], [t.pu, 'бонусов'], [fmtTime(r.time), 'время']]) + tiles(street, 'tile wide');
     $('oMis').innerHTML = r.done.length ? `<h3>${tr('Выполненные задания')}</h3>` + r.done.map((id) => missionById(id)!).map((m) => `<div class="mis"><div class="t"><span>${tr(m.text)}</span><em>+${m.reward} ${COIN}</em></div></div>`).join('') : '';
     $('oNote').textContent = tr(cam ? 'Калории — грубая оценка по числу движений и времени, не медицинский расчёт.' : 'Без камеры упражнения не засчитываются. Включи камеру, чтобы выполнять задания на прыжки и приседы.');
     this.show('pOver');
   }
 }
-const tiles = (list: [string | number, string][]) => list.map(([b, t]) => `<div class="tile"><b>${b}</b><span>${tr(t)}</span></div>`).join('');
+const tiles = (list: [string | number, string][], cls = 'tile') => list.map(([b, t]) => `<div class="${cls}"><b>${b}</b><span>${tr(t)}</span></div>`).join('');
