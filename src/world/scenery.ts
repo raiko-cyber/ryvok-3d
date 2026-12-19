@@ -3,8 +3,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LANE, ROAD_W } from '../game/balance';
 import { mixHex, rnd, seeded } from '../util';
 import { LANDMARKS } from './cities';
-import { Decor, landmark } from './decor';
+import { Decor, landmark, routeMesh } from './decor';
 import { Life } from './life';
+import { ROUTES, RouteTracker, type Stop } from './routes';
 import { cityClock, tileTexture } from './surfaces';
 import { canvasTex, glowTex } from './materials';
 import type { WorldDef } from './worlds';
@@ -18,8 +19,74 @@ function speckle(x: CanvasRenderingContext2D, w: number, h: number, base: string
   x.globalAlpha = 1;
 }
 
+/** Камера стоит на z ≈ 6.6: дальние здания уменьшаем относительно неё, чтобы перспектива не ломалась */
+const CAM_Z = 6.6;
+/** Дальше этого здание не уносим вглубь сцены (там кончается земля), а уменьшаем — выглядит так же */
+const NEAR_D = 140;
+
+interface Placed { stop: Stop; mesh: THREE.Mesh; mat: THREE.MeshStandardMaterial; last: number; ghost: number; gz: number }
+
+/**
+ * Знаменитые здания маршрута: каждое стоит на своём метре улицы и подъезжает, пока бежишь.
+ * Издалека они растворяются в дымке, а большие (Байтерек, арка) видны за километр.
+ */
+class RouteView {
+  readonly group = new THREE.Group();
+  private items: Placed[] = [];
+  private fog: THREE.Color;
+
+  constructor(readonly tracker: RouteTracker, night: boolean, fog: string) {
+    this.fog = new THREE.Color(fog);
+    for (const stop of tracker.route.stops) {
+      if (!stop.kind) continue;
+      const mesh = routeMesh(stop.kind, night), mat = mesh.material as THREE.MeshStandardMaterial;
+      mesh.rotation.y = stop.ry ?? 0;
+      this.group.add(mesh);
+      this.items.push({ stop, mesh, mat, last: Infinity, ghost: 0, gz: 0 });
+    }
+  }
+
+  update(dt: number, dz: number) {
+    const { pos, route } = this.tracker, len = route.length;
+    for (const it of this.items) {
+      const { stop, mesh, mat } = it;
+      let d = stop.at - pos;
+      if (d < -70) d += len; // уже позади: это здание следующего круга
+      // После финиша маршрут начинается заново, и здание прыгает далеко вперёд.
+      // Чтобы оно не исчезло рывком, ещё секунду показываем его на прежнем месте, растворяя в дымке.
+      if (d > it.last + len / 2 && it.last < 300) { it.ghost = 1; it.gz = -it.last; }
+      it.last = d;
+      const far = stop.far ?? 420, s0 = stop.s ?? 1, x0 = stop.x ?? 0;
+      let z: number, x: number, sc: number, haze: number;
+      if (it.ghost > 0) {
+        it.gz += dz; it.ghost = Math.max(0, it.ghost - dt * 0.9);
+        z = it.gz; x = x0; sc = s0; haze = 1 - it.ghost * it.ghost;
+      } else {
+        if (d > far * 1.15 || d < -70) { mesh.visible = false; continue; }
+        const k = 1.7 / far, fogNear = 1 - Math.exp(-((0.0125 * Math.min(d, NEAR_D)) ** 2));
+        haze = Math.max(1 - Math.exp(-((k * Math.max(d, 0)) ** 2)), fogNear * 0.3);
+        // памятник посреди бульвара: издалека прямо по курсу, вблизи дорога обходит его сбоку
+        let side = x0;
+        if (stop.axis) { const t = Math.min(1, Math.max(0, (stop.axis - d) / (stop.axis - 70))); side = x0 * t * t * (3 - 2 * t); }
+        if (d <= NEAR_D) { z = -d; x = side; sc = s0; }
+        else { const f = (NEAR_D + CAM_Z) / (d + CAM_Z); z = CAM_Z - (NEAR_D + CAM_Z); x = side * f; sc = s0 * f; }
+      }
+      mesh.visible = haze < 0.985;
+      mesh.position.set(x, 0, z); mesh.scale.setScalar(sc);
+      // дымка: цвет гасим, а цвет тумана добавляем свечением
+      mat.color.setScalar(1 - haze);
+      mat.emissive.copy(this.fog).multiplyScalar(haze);
+    }
+  }
+
+  dispose() { for (const it of this.items) { it.mesh.geometry.dispose(); it.mat.dispose(); } }
+}
+
 /** Небо, земля, дорога, горы, облака, декор и снег одного мира. */
 export class Scenery {
+  /** Маршрут по настоящей улице (только у городов мира) */
+  readonly route: RouteTracker | null;
+  private routeView: RouteView | null = null;
   readonly group = new THREE.Group();
   private roadTex: THREE.Texture;
   private groundTex: THREE.Texture;
@@ -31,8 +98,11 @@ export class Scenery {
   private life: Life | null = null;
   private walkTex: THREE.Texture | null = null;
 
-  constructor(private scene: THREE.Scene, readonly def: WorldDef) {
+  /** keep — откуда продолжить маршрут, если мир перестраивается посреди забега (сменилось время суток) */
+  constructor(private scene: THREE.Scene, readonly def: WorldDef, keep?: { pos: number; lap: number }) {
     const W = def;
+    this.route = W.theme ? new RouteTracker(ROUTES[W.theme]) : null;
+    if (this.route && keep) { this.route.pos = keep.pos; this.route.lap = keep.lap; }
     this.sky = canvasTex(4, 256, (x, w, h) => {
       const g = x.createLinearGradient(0, 0, 0, h);
       g.addColorStop(0, W.skyTop); g.addColorStop(0.5, W.skyBot); g.addColorStop(1, W.fog);
@@ -66,6 +136,7 @@ export class Scenery {
     this.group.add(this.decor.group);
     if (city) { this.life = new Life(!!W.night); this.group.add(this.life.group); }
     if (wet) this.makeRain();
+    if (this.route) { this.routeView = new RouteView(this.route, !!W.night, W.fog); this.group.add(this.routeView.group); this.routeView.update(0, 0); }
     if (W.theme) for (const L of LANDMARKS[W.theme]) {
       const m = landmark(L.kind, !!W.night, W.fog, 0.28);
       m.position.set(L.x, 0, L.z); m.scale.setScalar(L.s); m.rotation.y = L.ry;
@@ -220,7 +291,13 @@ export class Scenery {
     }
     this.roadTex.offset.y = (this.roadTex.offset.y + dz / 8) % 1;
     this.groundTex.offset.y = (this.groundTex.offset.y + dz / 11.25) % 1;
-    if (dz) this.decor.update(dz);
+    if (this.route) {
+      this.route.advance(dz);
+      this.routeView!.update(dt, dz);
+      const r = this.route;
+      // дом в точке z стоит на метре маршрута pos − z
+      this.decor.update(dz, (z, half, side) => r.isOpen(r.pos - z - half, r.pos - z + half, side));
+    } else if (dz) this.decor.update(dz);
     for (const c of this.clouds) { c.position.x += dt * 1.2; if (c.position.x > 230) c.position.x = -230; }
     if (this.snow) {
       const p = this.snow.geometry.attributes.position as THREE.BufferAttribute, a = p.array as Float32Array;
@@ -239,6 +316,7 @@ export class Scenery {
   dispose() {
     this.scene.remove(this.group);
     this.decor.dispose();
+    this.routeView?.dispose();
     this.life?.dispose();
     if (this.rain) { this.rain.geometry.dispose(); (this.rain.material as THREE.Material).dispose(); }
     this.sky.dispose();

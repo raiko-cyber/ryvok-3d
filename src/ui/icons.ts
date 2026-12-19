@@ -2,6 +2,7 @@ import type { PowerKind } from '../game/spawner';
 import type { WorldDef } from '../world/worlds';
 
 export const COIN = '<svg class="coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#ffc83d" stroke="#c98a12" stroke-width="2.4"/><path d="M12 7.5v9" stroke="#c98a12" stroke-width="2.6" stroke-linecap="round"/></svg>';
+export const PIN = '<svg viewBox="0 0 24 24"><path d="M12 22s7-7.1 7-12.5A7 7 0 0 0 5 9.5C5 14.9 12 22 12 22z" fill="#ff5a36" stroke="#241a2b" stroke-width="2"/><circle cx="12" cy="9.5" r="2.6" fill="#fff6e6"/></svg>';
 export const LOCK = '<svg viewBox="0 0 24 24" fill="#fff"><path d="M7 10V8a5 5 0 0 1 10 0v2h1v11H6V10zm2 0h6V8a3 3 0 0 0-6 0z"/></svg>';
 export const heartSVG = (f: boolean) => `<svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.2 0 3.8 1.3 5.3 3.2 1.5-1.9 3.1-3.2 5.3-3.2 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z" fill="${f ? '#ff4d5e' : 'rgba(42,30,46,.45)'}" stroke="#fff" stroke-width="1.6"/></svg>`;
 export function medalSVG(on: boolean): string {
@@ -24,9 +25,9 @@ function citySVG(night: boolean): string {
 function themeSVG(t: string): string {
   switch (t) {
     case 'nyc': return '<path d="M0 62V40h16v-8h14v30h10V28h12v34h10V18h6V4h2v14h6v44h12V36h16v26h12V30h14v32h12V44h18v18z" fill="#7f8ea3"/><path d="M128 64l3-6h22l3 6z" fill="#ffc61a"/>';
-    case 'tokyo': return '<path d="M0 62l40-30 26 20 30-26 40 36z" fill="#5a4580"/><path d="M118 62l12-48h4l12 48h-6l-8-34-8 34z" fill="#e8442a"/><path d="M124 40h16v4h-16zM127 26h10v3h-10z" fill="#f4f1ea"/><rect x="20" y="34" width="10" height="28" fill="#ff3fa4"/><rect x="40" y="40" width="8" height="22" fill="#3fe0ff"/>';
+    case 'tokyo': return '<path d="M0 62l40-30 26 20 30-26 40 36z" fill="#5a4580"/><rect x="20" y="34" width="10" height="28" fill="#ff3fa4"/><rect x="40" y="40" width="8" height="22" fill="#3fe0ff"/><rect x="152" y="26" width="12" height="36" fill="#3b3f4a"/><rect x="154" y="32" width="8" height="10" fill="#ffe14d"/><path d="M104 30h44l-2 4h-40z" fill="#8a7058"/><rect x="108" y="37" width="36" height="3" fill="#8a7058"/><rect x="111" y="33" width="4" height="29" fill="#8a7058"/><rect x="137" y="33" width="4" height="29" fill="#8a7058"/>';
     case 'paris': return '<path d="M86 62l10-26 3-24 1-10 1 10 3 24 10 26h-6c-2-8-5-12-8-12s-6 4-8 12z" fill="#7a5a3c"/><path d="M0 62V44h22v18zM150 62V46h50v16z" fill="#e9dcc0"/><path d="M0 44l11-6 11 6zM150 46l25-8 25 8z" fill="#5f6e82"/>';
     case 'astana': return '<rect x="20" y="22" width="14" height="40" fill="#3aa6d8"/><path d="M20 22l7-8 7 8z" fill="#e5b53a"/><rect x="150" y="30" width="16" height="32" fill="#2f8fd0"/><path d="M98 62l2-30h4l2 30z" fill="#f4f6f8"/><path d="M96 32l6-8 6 8" stroke="#f4f6f8" stroke-width="2" fill="none"/><circle cx="102" cy="20" r="7" fill="#f2c14e"/>';
-    default: return '<path d="M0 62l36-34 30 26 34-30 40 38z" fill="#9db3cc"/><rect x="82" y="30" width="24" height="32" fill="#d9b98a"/><path d="M88 62V44a6 6 0 0 1 12 0v18z" fill="#1b4f8a"/><path d="M106 40a14 14 0 0 1 28 0z" fill="#1fa7b8"/><rect x="106" y="40" width="28" height="22" fill="#d9b98a"/><rect x="74" y="22" width="5" height="40" fill="#d9b98a"/>';
+    default: return '<path d="M0 62l34-26 22 14 30-22 34 34z" fill="#a9c0d8"/><path d="M118 62l10-22h4l-8 22zM150 62l-10-22h-4l8 22z" fill="#e5b53a"/><ellipse cx="134" cy="39" rx="12" ry="3" fill="none" stroke="#e5b53a" stroke-width="2.4"/><path d="M124 38q10-8 20 0" stroke="#e5b53a" stroke-width="1.6" fill="none"/><rect x="58" y="10" width="2" height="52" fill="#dfe4e8"/><rect x="60" y="10" width="26" height="14" fill="#00afca"/><circle cx="73" cy="16" r="3" fill="#fec50c"/><path d="M66 20h14" stroke="#fec50c" stroke-width="1.4"/>';
   }
 }

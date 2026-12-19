@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ROAD_W } from '../game/balance';
 import { pick, rnd } from '../util';
 import { BIG, CITY_KINDS, cityBuilder, type Theme } from './cities';
+import { landmarkBuilder, PASS_UNDER } from './landmarks';
 import { leafy, paint } from './materials';
 import { cityMaterial, SURF } from './surfaces';
 import type { WorldDef } from './worlds';
@@ -42,7 +43,7 @@ const at = (g: THREE.BufferGeometry, x: number, y: number, z = 0) => g.translate
 const HOUSE_COLORS = ['#ff8a5c', '#ffd166', '#4fc3c7', '#f78fb3', '#8ecb6b', '#7fa8f5'];
 let houseNo = 0;
 
-function buildKind(kind: Kind, night: boolean): THREE.BufferGeometry {
+export function buildKind(kind: Kind, night: boolean): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   /** glow > 1 — деталь светится ночью */
   const add = (g: THREE.BufferGeometry, color: string, glow = 1, surf = 0) => {
@@ -51,7 +52,7 @@ function buildKind(kind: Kind, night: boolean): THREE.BufferGeometry {
     parts.push(p);
   };
   const box = (w: number, h: number, d: number, x: number, y: number, z: number, c: string, glow = 1, surf = 0) => add(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c, glow, surf);
-  const city = cityBuilder(kind);
+  const city = cityBuilder(kind) ?? landmarkBuilder(kind);
   if (city) {
     // s — поверхность по умолчанию: строитель может переключить её перед серией деталей
     const kit = { night, n: houseNo++, s: 0 as number,
@@ -143,6 +144,14 @@ export function landmark(kind: string, night: boolean, fog: string, haze: number
   for (let i = 0; i < a.length; i += 3) { a[i] = a[i]! * (1 - haze) + f.r * haze; a[i + 1] = a[i + 1]! * (1 - haze) + f.g * haze; a[i + 2] = a[i + 2]! * (1 - haze) + f.b * haze; }
   return new THREE.Mesh(g, cityMaterial({ fog: false }));
 }
+/** Здание с маршрута: свой материал, чтобы растворять его в дымке по расстоянию (см. RouteView в scenery.ts) */
+export function routeMesh(kind: string, night: boolean): THREE.Mesh {
+  houseNo = 0;
+  const m = new THREE.Mesh(buildKind(kind, night), cityMaterial({ fog: false }));
+  m.castShadow = PASS_UNDER.has(kind);
+  m.frustumCulled = false;
+  return m;
+}
 function finish(parts: THREE.BufferGeometry[]) {
   // нормали берём у самих деталей: шары и цилиндры остаются гладкими, а коробки — с чёткими гранями
   return mergeGeometries(parts)!;
@@ -233,11 +242,13 @@ export class Decor {
     it.s = rnd(scale[0], scale[1]);
   }
 
-  update(dz: number) {
+  /** open(z, полудлина, сторона) — стоит ли тут площадь: дома на ней прячем, чтобы открыть знаменитое здание */
+  update(dz: number, open?: (z: number, half: number, side: -1 | 1) => boolean) {
     for (const it of this.items) {
       it.z += dz;
       if (it.z > NEAR_Z) { it.z += FAR_Z - NEAR_Z; if (!it.def.row) this.place(it); }
-      this.m.compose(this.p.set(it.x, 0, it.z), this.q.setFromAxisAngle(this.up, it.r), this.sv.setScalar(it.s));
+      const hide = !!open && it.def.row === true && it.def.near >= 5 && open(it.z, 5.3, it.x < 0 ? -1 : 1);
+      this.m.compose(this.p.set(it.x, 0, it.z), this.q.setFromAxisAngle(this.up, it.r), this.sv.setScalar(hide ? 0 : it.s));
       it.mesh.setMatrixAt(it.i, this.m);
     }
     for (const m of this.meshes) m.instanceMatrix.needsUpdate = true;

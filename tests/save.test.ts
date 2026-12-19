@@ -90,7 +90,7 @@ describe('задания', () => {
 });
 
 describe('достижения', () => {
-  it('их одиннадцать', () => expect(ACHIEVEMENTS).toHaveLength(11));
+  it('их тринадцать', () => expect(ACHIEVEMENTS).toHaveLength(13));
   it('засчитываются прямо в забеге и платят один раз', () => {
     const s = defaults(); s.totals.squats = 95;
     const run = { stats: { ...emptyStats(), squats: 5 }, camera: true };

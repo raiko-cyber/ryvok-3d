@@ -73,6 +73,8 @@ export class Stage {
   }
 
   get rails() { return this.scenery.def.decor === 'city'; }
+  /** Маршрут по настоящей улице, если у мира он есть */
+  get route() { return this.scenery.route; }
   get worldId() { return this.scenery.def.id; }
 
   /** Сменить время суток; мир перестраивается, только если день и ночь действительно поменялись */
@@ -86,8 +88,10 @@ export class Stage {
     const base = worldById(id);
     this.shownNight = this.wantsNight();
     const W = this.shownNight ? nightOf(base) : base;
+    // тот же город, только сменилось время суток — продолжаем с того же метра улицы
+    const r = this.scenery?.def.id === id ? this.scenery.route : null;
     this.scenery?.dispose();
-    this.scenery = new Scenery(this.scene, W);
+    this.scenery = new Scenery(this.scene, W, r ? { pos: r.pos, lap: r.lap } : undefined);
     this.hemi.color.set(W.hemi[0]); this.hemi.groundColor.set(W.hemi[1]);
     // Часть рассеянного света теперь даёт небо (карта окружения), поэтому заливка слабее, а солнце контрастнее
     this.hemi.intensity = W.ambient * Math.PI * 0.4;

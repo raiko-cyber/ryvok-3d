@@ -1,4 +1,5 @@
 import { CHARS } from '../player/characters';
+import { ROUTES } from '../world/routes';
 import type { RunStats } from './missions';
 import type { SaveData, Totals } from './store';
 
@@ -17,6 +18,8 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   { id: 'time30', name: 'Полчаса спорта', desc: '30 минут в движении всего', reward: 400, test: (c) => c.totals.time >= 1800 },
   { id: 'team', name: 'Вся команда', desc: 'Открой всех персонажей', reward: 500, test: (c) => c.s.owned.length >= CHARS.length },
   { id: 'week', name: 'Неделя подряд', desc: 'Забери бонус 7 дней подряд', reward: 500, test: (c) => c.s.daily.streak >= 7 },
+  { id: 'street', name: 'Настоящая улица', desc: 'Пробеги маршрут по настоящей улице до конца', reward: 300, test: (c) => Object.keys(c.s.routes).length >= 1 },
+  { id: 'world', name: 'Вокруг света', desc: 'Пробеги маршруты во всех пяти городах', reward: 1000, test: (c) => Object.keys(ROUTES).every((id) => (c.s.routes[id] ?? 0) > 0) },
 ];
 
 /** Прибавляет забег к общей статистике. Упражнения идут в зачёт только с камерой. */

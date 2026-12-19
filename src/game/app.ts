@@ -14,9 +14,10 @@ import { PARTY_SECONDS, PartyTable } from '../save/party';
 import { takeCharacter, takeWorld } from '../save/shop';
 import type { SaveStore } from '../save/store';
 import { $, UI } from '../ui/ui';
-import { medalSVG } from '../ui/icons';
+import { medalSVG, PIN } from '../ui/icons';
 import { dateKey } from '../util';
 import { Effects } from '../world/effects';
+import { km, type RouteEvent } from '../world/routes';
 import { Stage } from '../world/stage';
 import { powerColor, TrackView } from '../world/track';
 import { worldById } from '../world/worlds';
@@ -34,6 +35,8 @@ const LOST_MS = 1500;
 /** «По очереди»: пауза между игроками и сколько ждать того, кто ушёл посреди хода */
 const NEXT_SECONDS = 12;
 const GONE_MS = 10_000;
+/** Монеты за маршрут, пробежанный до конца */
+const ROUTE_REWARD = 150;
 
 /** Связывает всё вместе: экраны, забег, камеру, звук и сохранение. */
 export class App {
@@ -274,6 +277,7 @@ export class App {
     const s = this.s, r = new Run({ diff: this.party ? 'easy' : s.diff, free: this.party || s.free, quiet: s.quiet, camera: this.camera });
     r.onEvent = (e) => this.onRun(e);
     this.walletAtStart = s.coins;
+    this.stage.route?.reset(); // каждый забег начинается с начала улицы
     return r;
   }
   private beginRun() {
@@ -322,7 +326,7 @@ export class App {
   private stopCount() { clearInterval(this.countTimer); clearInterval(this.nextTimer); this.ui.count(null); }
   private countdown() {
     this.stopCount(); this.state = 'count';
-    this.ui.show(null); this.ui.playing(true, this.camera); this.ui.hud(this.run); this.ui.hearts(this.run);
+    this.ui.show(null); this.ui.playing(true, this.camera); this.ui.hud(this.run); this.ui.hearts(this.run); this.ui.route(this.stage.route);
     if (this.camera) this.ui.cam('small');
     this.audio.mood(true, true); this.updateInset();
     let n = 3;
@@ -330,10 +334,11 @@ export class App {
     this.countTimer = window.setInterval(() => {
       if (--n > 0) { this.ui.count(n); this.audio.sfx.tick(); return; }
       this.stopCount(); this.state = 'play';
-      const first = !this.run.active;
+      const first = !this.run.active, route = this.stage.route?.route;
       this.run.start();
       this.audio.mood(true); this.audio.sfx.go();
       if (first) this.ui.toast('Вперёд!');
+      if (first && route) this.ui.banner(PIN, route.title, `${route.from} → ${route.to} · ${km(route.length)} км`);
     }, COUNT_MS);
   }
   private pause() {
@@ -362,6 +367,25 @@ export class App {
       case 'hint': ui.toast(e.text); break;
       default: sfx[e.type]();
     }
+  }
+
+  /** Пробежали мимо знаменитого места или добежали до конца улицы */
+  private onRoute(e: RouteEvent) {
+    const tracker = this.stage.route;
+    if (!tracker) return;
+    if (e.type === 'stop') { this.ui.banner(PIN, e.stop.name!, e.stop.fact ?? ''); this.buzz(20); return; }
+    const r = tracker.route;
+    let reward = 0;
+    if (!this.party) {
+      reward = ROUTE_REWARD;
+      this.s.routes[r.theme] = (this.s.routes[r.theme] ?? 0) + 1;
+      this.s.coins += reward; this.run.bonus += reward;
+      this.store.commit();
+    }
+    this.audio.sfx.reward(); this.buzz([40, 40, 40, 40, 140]);
+    this.fx.burst(0, 1.6, -1.5, 26); this.ui.toast('Финиш!');
+    this.ui.banner(medalSVG(true), `Финиш — ${r.to}!`, `${r.title}: ${km(r.length)} км. ${r.finishFact}`, reward);
+    if (!this.party) this.checkAchievements();
   }
 
   private checkGoals() {
@@ -398,7 +422,7 @@ export class App {
     this.state = 'over'; this.audio.mood(false); this.audio.sfx.over();
     this.finalize();
     this.ui.playing(false, this.camera); this.ui.toggle('top', true);
-    this.ui.over(this.run, this.s, this.s.coins - this.walletAtStart, this.run.score > prev);
+    this.ui.over(this.run, this.s, this.s.coins - this.walletAtStart, this.run.score > prev, this.stage.route);
   }
 
   // ==================== кадр ====================
@@ -425,9 +449,11 @@ export class App {
     this.track.sync(run.objects, time);
     this.fx.update(dt, run.shield && run.active, run.x, run.y);
     this.stage.render(real, dz, time, { px: run.x, ducking: run.ducking, shop, lobby, boost: state === 'play' ? run.speed - run.D.base : 0 });
+    // события маршрута считаются только во время забега (после финиша трасса ещё катится)
+    for (const e of this.stage.route?.drain() ?? []) if (this.state === 'play') this.onRoute(e);
 
     this.hudClock += dt;
-    if (this.hudClock > 0.1) { this.hudClock = 0; if (this.state === 'play') { this.ui.hud(run); this.checkGoals(); if (this.party) this.ui.clock(this.turnSeconds - run.time); } }
+    if (this.hudClock > 0.1) { this.hudClock = 0; if (this.state === 'play') { this.ui.hud(run); this.ui.route(this.stage.route); this.checkGoals(); if (this.party) this.ui.clock(this.turnSeconds - run.time); } }
     if (this.party && this.state === 'play' && run.time >= this.turnSeconds) this.endTurn();
     this.watchPresence(performance.now());
   };

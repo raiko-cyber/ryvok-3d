@@ -46,6 +46,17 @@ button:focus-visible,summary:focus-visible,label:focus-within{outline:4px solid 
 
 /* ---------- HUD забега ---------- */
 #hud{position:fixed;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 18px 12px;pointer-events:none;z-index:5}
+.hcol{display:flex;flex-direction:column;align-items:flex-start;gap:12px;min-width:0}
+.route{background:var(--paper);border:4px solid var(--ink);border-radius:18px;padding:7px 14px 9px 10px;box-shadow:var(--edge),var(--drop);transform:rotate(1deg);max-width:min(330px,calc(100vw - 150px))}
+.route small{display:block;font-size:12px;font-weight:800;color:var(--mute);margin-left:30px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.route .next{display:flex;align-items:center;gap:6px;min-width:0}
+.route .next svg{width:24px;height:24px;flex:none}
+.route b{font:400 16px/1.15 var(--disp);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.route em{font:400 16px/1 var(--disp);font-style:normal;color:var(--hot);white-space:nowrap;margin-left:auto;padding-left:6px}
+.route .bar{position:relative;height:8px;margin:7px 0 0 30px;background:#ead9bd;border:2px solid var(--ink);border-radius:6px;overflow:hidden}
+.route .bar i{position:absolute;left:0;top:0;bottom:0;background:var(--teal);border-radius:4px}
+.route .bar span s{position:absolute;top:0;bottom:0;width:2px;background:var(--ink);opacity:.45}
+@media (max-width:520px){.route{padding:5px 10px 7px 8px}.route b,.route em{font-size:14px}}
 .hl{display:flex;gap:12px;align-items:flex-start;background:var(--paper);border:4px solid var(--ink);border-radius:24px;padding:8px 18px 10px 8px;box-shadow:var(--edge),var(--drop);transform:rotate(-1.5deg)}
 .ava{width:56px;height:56px;border-radius:50%;border:4px solid var(--ink);overflow:hidden;flex:none;background:#fff}
 .ava svg{display:block;width:100%;height:100%}
@@ -169,6 +180,7 @@ kbd{background:#fff;border:2px solid var(--ink);border-radius:7px;padding:0 6px;
 .world div{padding:10px 14px 12px}
 .world b{display:block;font:400 18px var(--disp)}
 .world span{font-size:14px;color:var(--mute);display:flex;align-items:center;gap:4px;font-weight:600}
+.world small{display:block;font-size:13px;font-weight:700;color:var(--teal);margin-top:3px}
 
 /* ---------- награды ---------- */
 .days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}

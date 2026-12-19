@@ -1,4 +1,5 @@
 import { CHARS } from '../player/characters';
+import { ROUTES } from '../world/routes';
 import { WORLDS } from '../world/worlds';
 import type { Difficulty } from '../game/balance';
 import type { Gfx } from '../world/look';
@@ -22,6 +23,8 @@ export interface SaveData {
   vibrate: boolean;
   /** Последняя выбранная камера */
   camera: string;
+  /** Сколько раз пробежал каждый маршрут по настоящей улице до конца */
+  routes: Record<string, number>;
 }
 
 export const SAVE_KEY = 'ryvok3d-save';
@@ -33,7 +36,7 @@ export const defaults = (): SaveData => ({
   coins: 0, best: 0, owned: ['aya'], char: 'aya', worlds: FREE(), world: 'city', missions: [], ach: {},
   totals: { runs: 0, jumps: 0, squats: 0, steps: 0, dist: 0, coins: 0, time: 0 },
   daily: { last: '', streak: 0 },
-  music: true, sfx: true, mute: false, quiet: false, free: false, diff: 'norm', gfx: 'auto', tod: 'auto', vibrate: true, camera: '',
+  music: true, sfx: true, mute: false, quiet: false, free: false, diff: 'norm', gfx: 'auto', tod: 'auto', vibrate: true, camera: '', routes: {},
 });
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -56,6 +59,8 @@ export function sanitize(raw: unknown): SaveData {
   const t = isObj(raw.totals) ? raw.totals : {}, daily = isObj(raw.daily) ? raw.daily : {};
   const totals = { ...d.totals };
   for (const k of Object.keys(totals) as (keyof Totals)[]) totals[k] = num(t[k], 0);
+  const routes: Record<string, number> = {};
+  if (isObj(raw.routes)) for (const [k, v] of Object.entries(raw.routes)) if (k in ROUTES && num(v, 0) > 0) routes[k] = Math.floor(num(v, 0));
   const ach: Record<string, string> = {};
   if (isObj(raw.ach)) for (const [k, v] of Object.entries(raw.ach)) if (typeof v === 'string') ach[k] = v;
   return {
@@ -71,6 +76,7 @@ export function sanitize(raw: unknown): SaveData {
     tod: raw.tod === 'day' || raw.tod === 'night' ? raw.tod : 'auto',
     vibrate: bool(raw.vibrate, d.vibrate),
     camera: typeof raw.camera === 'string' ? raw.camera : '',
+    routes,
   };
 }
 

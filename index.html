@@ -19,6 +19,7 @@
 <div id="boot"><div class="boot-in"><div class="logo"><h1 data-t="Рывок">Рывок</h1><span>3D</span></div><p id="bootTxt">Загружаю игру…</p><div class="spin"></div></div></div>
 
 <div id="hud" class="hidden">
+  <div class="hcol">
   <div class="hl">
     <div class="ava" id="hudAva"></div>
     <div>
@@ -27,6 +28,12 @@
       <div id="hearts"></div>
       <div id="pus"></div>
     </div>
+  </div>
+  <div id="route" class="route hidden" aria-live="polite">
+    <small id="rTitle"></small>
+    <div class="next"><svg viewBox="0 0 24 24"><path d="M12 22s7-7.1 7-12.5A7 7 0 0 0 5 9.5C5 14.9 12 22 12 22z" fill="#ff5a36" stroke="#241a2b" stroke-width="2.2"/><circle cx="12" cy="9.5" r="2.6" fill="#fff6e6"/></svg><b id="rNext"></b><em id="rLeft"></em></div>
+    <div class="bar"><i id="rBar"></i><span id="rMarks"></span></div>
+  </div>
   </div>
   <div class="btns">
     <button class="icon" id="soundBtn" aria-label="Звук вкл/выкл"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path id="soundWave" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>

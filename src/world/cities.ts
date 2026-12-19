@@ -6,7 +6,7 @@ import { SURF } from './surfaces';
 
 /**
  * Города мира. Каждый собран из простых фигур: свои дома вдоль улицы,
- * дальний ряд высоток, знаменитые здания на горизонте и мелочи на тротуаре.
+ * дальний ряд высоток и мелочи на тротуаре. Знаменитые здания — в landmarks.ts.
  * Дом стоит фасадом к +X, как и остальные постройки (см. decor.ts).
  */
 export type Theme = 'nyc' | 'tokyo' | 'paris' | 'astana' | 'shymkent';
@@ -28,12 +28,13 @@ export const CITY_KINDS: Record<Theme, KindDef[]> = {
     row('tshop', 24, 4, 8.4), row('glass', 10, 2, 21),
     row('lantern', 16, 1, 0.8), row('sakura', 20, 2, 2.6), row('vending', 8, 1, 3.4),
   ],
+  // Елисейские Поля и Нуржол намного шире обычной улицы: дома отодвинуты
   paris: [
-    row('haus', 24, 4, 8.4),
+    row('haus', 24, 4, 12),
     row('lamp', 14, 1, 0.75), row('tree', 24, 2, 2.5), row('cafe', 8, 1, 3.3), row('bench', 10, 1, 1.5),
   ],
   astana: [
-    row('amod', 24, 4, 8.4), row('aglass', 12, 3, 21),
+    row('amod', 24, 4, 13), row('aglass', 12, 3, 27),
     row('lamp', 14, 1, 0.75), row('tree', 16, 2, 2.5), row('yurt', 4, 1, 3.1),
   ],
   shymkent: [
@@ -44,37 +45,35 @@ export const CITY_KINDS: Record<Theme, KindDef[]> = {
 };
 
 /**
- * Знаменитые здания стоят на горизонте в конце улицы, как если смотреть вдоль проспекта.
- * Вблизи их закрывали бы ряды домов, поэтому они неподвижны и видны всегда.
+ * Здания, которые видно с любой точки улицы: стоят неподвижно на горизонте.
+ * Остальные знаменитые места стоят на своих местах вдоль маршрута (routes.ts).
+ * С Елисейских Полей Эйфелева башня видна слева, над крышами.
  */
 export const LANDMARKS: Record<Theme, { kind: string; x: number; z: number; s: number; ry: number }[]> = {
-  nyc: [{ kind: 'deco', x: -30, z: -175, s: 1.35, ry: 0.4 }, { kind: 'glass', x: 34, z: -185, s: 2.2, ry: Math.PI }],
-  tokyo: [{ kind: 'ttower', x: 27, z: -170, s: 1.45, ry: 0.3 }, { kind: 'pagoda', x: -24, z: -150, s: 1.6, ry: 0.5 }],
-  paris: [{ kind: 'eiffel', x: 24, z: -165, s: 1.7, ry: 0.35 }],
-  astana: [{ kind: 'baiterek', x: -21, z: -160, s: 1.7, ry: 0 }, { kind: 'khan', x: 36, z: -190, s: 1.3, ry: 0.6 }],
-  shymkent: [{ kind: 'dome', x: 25, z: -160, s: 1.5, ry: Math.PI * 0.8 }],
+  nyc: [], tokyo: [], astana: [], shymkent: [],
+  paris: [{ kind: 'eiffel', x: -62, z: -190, s: 1.7, ry: 0.35 }],
 };
 
 /** Большие постройки: тень от них за пределами карты теней, считать её незачем */
-export const BIG = new Set(['brick', 'glass', 'deco', 'tshop', 'ttower', 'pagoda', 'haus', 'eiffel', 'amod', 'aglass', 'baiterek', 'khan', 'sbuild', 'dome']);
+export const BIG = new Set(['brick', 'glass', 'tshop', 'haus', 'eiffel', 'amod', 'aglass', 'baiterek', 'khan', 'sbuild']);
 
-const WARM = ['#ffd98a', '#ffc46b', '#fff0c2'];
-const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+export const WARM = ['#ffd98a', '#ffc46b', '#fff0c2'];
+export const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const UP = new THREE.Vector3(0, 1, 0);
 
 /** Брус между двумя точками */
-function beam(k: Kit, a: THREE.Vector3, b: THREE.Vector3, r: number, c: string, glow = 1, seg = 6) {
+export function beam(k: Kit, a: THREE.Vector3, b: THREE.Vector3, r: number, c: string, glow = 1, seg = 6) {
   const d = new THREE.Vector3().subVectors(b, a), len = d.length();
   const g = new THREE.CylinderGeometry(r, r, len, seg).translate(0, len / 2, 0);
   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d.normalize()));
   k.add(g.translate(a.x, a.y, a.z), c, glow);
 }
 /** Прямоугольная усечённая пирамида: низ a×b (полуразмеры), верх в t раз меньше */
-const frustum = (a: number, b: number, t: number, h: number) =>
+export const frustum = (a: number, b: number, t: number, h: number) =>
   new THREE.CylinderGeometry(t, 1, h, 4, 1).rotateY(Math.PI / 4).scale(a * Math.SQRT2, 1, b * Math.SQRT2);
 
 /** Сетка окон на фасаде +X */
-function windows(k: Kit, x: number, y0: number, rows: number, fh: number, cols: number, span: number, ww: number, wh: number, glass: string, frame?: string, litChance = 0.6, z0 = 0) {
+export function windows(k: Kit, x: number, y0: number, rows: number, fh: number, cols: number, span: number, ww: number, wh: number, glass: string, frame?: string, litChance = 0.6, z0 = 0) {
   for (let f = 0; f < rows; f++) {
     const y = y0 + f * fh + fh / 2;
     for (let c = 0; c < cols; c++) {
@@ -138,25 +137,6 @@ function glass(k: Kit, astana: boolean) {
   }
 }
 
-/** Высотка ар-деко: уступы и шпиль */
-function deco(k: Kit) {
-  const stone = '#cfc6b6', line = '#9d9486', glow = k.night ? 3 : 1;
-  let y = 0;
-  k.s = SURF.stone;
-  for (const [s, h] of [[11, 18], [8.5, 16], [6.5, 12], [4.5, 8]] as const) {
-    k.box(s, h, s, 0, y + h / 2, 0, stone);
-    for (let i = -2; i <= 2; i++) {
-      const o = (i * s) / 6;
-      k.box(0.25, h * 0.94, 0.25, s / 2 + 0.05, y + h / 2, o, line); k.box(0.25, h * 0.94, 0.25, -s / 2 - 0.05, y + h / 2, o, line);
-      k.box(0.25, h * 0.94, 0.25, o, y + h / 2, s / 2 + 0.05, line); k.box(0.25, h * 0.94, 0.25, o, y + h / 2, -s / 2 - 0.05, line);
-    }
-    k.box(s + 0.4, 0.4, s + 0.4, 0, y + h, 0, '#e2dbcd', k.night ? 2 : 1);
-    y += h;
-  }
-  k.add(new THREE.CylinderGeometry(1.4, 1.7, 3, 8).translate(0, y + 1.5, 0), stone, glow);
-  k.add(new THREE.ConeGeometry(0.55, 9, 8).translate(0, y + 7.5, 0), '#d9d2c4');
-}
-
 function taxi(k: Kit) {
   const y = '#ffc61a', dark = '#27303b';
   k.s = SURF.glaze;
@@ -179,7 +159,7 @@ function hydrant(k: Kit) {
 }
 
 // ---------- Токио ----------
-const NEON = ['#ff3fa4', '#3fe0ff', '#ffe14d', '#7dff6a', '#ff6b3d', '#b28bff'];
+export const NEON = ['#ff3fa4', '#3fe0ff', '#ffe14d', '#7dff6a', '#ff6b3d', '#b28bff'];
 /** Два-три узких дома с вертикальными неоновыми вывесками */
 function tshop(k: Kit) {
   const segs = k.n % 2 ? [3.4, 3.6, 3.6] : [5.1, 5.5];
@@ -198,45 +178,6 @@ function tshop(k: Kit) {
     k.add(new THREE.PlaneGeometry(L - 0.8, 1.3).rotateY(Math.PI / 2).translate(3.03, 0.85, zc), k.night ? '#ffe7b3' : '#cfe6f0', k.night ? 2.4 : 1);
     if (i === 0) k.box(0.5, 0.45, 0.8, 3.25, 1.8 + fh * 2, zc - L / 2 + 0.7, '#e6e6e6');
   });
-}
-
-/** Решётчатая телебашня: красные и белые пояса */
-function ttower(k: Kit) {
-  const red = '#e8442a', white = '#f4f1ea', glow = k.night ? 1.8 : 1;
-  k.s = SURF.glaze;
-  const legs = (y0: number, y1: number, s0: number, s1: number, n: number, r: number) => {
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (let i = 0; i < n; i++) {
-      const t0 = i / n, t1 = (i + 1) / n, s = (t: number) => s0 + (s1 - s0) * t, y = (t: number) => y0 + (y1 - y0) * t;
-      beam(k, V(sx * s(t0), y(t0), sz * s(t0)), V(sx * s(t1), y(t1), sz * s(t1)), r, i % 2 ? white : red, glow, 5);
-    }
-    for (let i = 0; i < n; i++) {
-      const t0 = i / n, t1 = (i + 1) / n, s0i = s0 + (s1 - s0) * t0, s1i = s0 + (s1 - s0) * t1, ya = y0 + (y1 - y0) * t0, yb = y0 + (y1 - y0) * t1, c = i % 2 ? white : red;
-      for (const f of [-1, 1]) {
-        beam(k, V(-s0i, ya, f * s0i), V(s1i, yb, f * s1i), r * 0.35, c, glow, 4); beam(k, V(s0i, ya, f * s0i), V(-s1i, yb, f * s1i), r * 0.35, c, glow, 4);
-        beam(k, V(f * s0i, ya, -s0i), V(f * s1i, yb, s1i), r * 0.35, c, glow, 4); beam(k, V(f * s0i, ya, s0i), V(f * s1i, yb, -s1i), r * 0.35, c, glow, 4);
-      }
-    }
-  };
-  legs(0, 20, 8, 3, 5, 0.42);
-  k.box(7.2, 2.4, 7.2, 0, 21, 0, '#e9eef2', k.night ? 2.2 : 1);
-  legs(22.2, 42, 2.8, 1, 5, 0.3);
-  k.box(3.2, 1.4, 3.2, 0, 42.6, 0, '#e9eef2', k.night ? 2.2 : 1);
-  legs(43.3, 54, 0.6, 0.15, 4, 0.18);
-}
-
-function pagoda(k: Kit) {
-  const body = '#c8402b', roof = '#3d4650', glow = k.night ? 1.6 : 1;
-  k.box(13, 1.2, 13, 0, 0.6, 0, '#bfb4a4');
-  let y = 1.2, s = 4.6;
-  for (let t = 0; t < 5; t++) {
-    k.box(s * 1.2, 2.2, s * 1.2, 0, y + 1.1, 0, body, glow);
-    k.box(s * 1.24, 0.25, s * 1.24, 0, y + 2.2, 0, '#f1ece2');
-    k.add(frustum(s * 1.25, s * 1.25, 0.45, 1.4).translate(0, y + 3, 0), roof, 1, SURF.roof);
-    y += 3.4; s *= 0.82;
-  }
-  k.s = SURF.metal;
-  k.add(new THREE.CylinderGeometry(0.22, 0.22, 6, 6).translate(0, y + 2.5, 0), '#d9a63a');
-  for (let i = 0; i < 7; i++) k.add(new THREE.TorusGeometry(0.5, 0.08, 4, 10).rotateX(Math.PI / 2).translate(0, y + 0.6 + i * 0.6, 0), '#d9a63a');
 }
 
 function sakura(k: Kit) {
@@ -381,26 +322,6 @@ function sbuild(k: Kit) {
   if (k.n % 3 === 0) k.add(new THREE.SphereGeometry(1.3, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2).translate(-0.8, h, 0), tile, 1, SURF.glaze);
 }
 
-/** Портал с аркой и голубой купол, как в старинной среднеазиатской архитектуре */
-function dome(k: Kit) {
-  const sand = '#d9b98a', tile = '#1fa7b8', deep = '#1b4f8a', gold = '#e5b53a';
-  k.box(3, 16, 13, 0, 8, 0, sand, 1, SURF.stone);
-  k.box(0.4, 10.5, 6, 1.4, 5.25, 0, deep);
-  for (const s of [-1, 1]) beam(k, V(1.45, 10.5, s * 3), V(1.45, 13, 0), 0.35, deep, 1, 4);
-  for (const s of [-1, 1]) k.box(0.3, 15, 0.7, 1.55, 7.8, s * 3.7, tile);
-  k.box(0.3, 0.7, 8.1, 1.55, 15, 0, tile);
-  k.add(new THREE.CylinderGeometry(5.4, 5.4, 4, 20).translate(-6, 12, 0), sand);
-  k.add(new THREE.CylinderGeometry(5.5, 5.5, 0.6, 20).translate(-6, 14, 0), tile);
-  k.add(new THREE.SphereGeometry(5.6, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.15, 1).translate(-6, 14, 0), tile, k.night ? 1.5 : 1, SURF.glaze);
-  k.add(new THREE.CylinderGeometry(0.15, 0.15, 3, 6).translate(-6, 21.8, 0), gold);
-  k.add(new THREE.SphereGeometry(0.45, 8, 6).translate(-6, 22.8, 0), gold);
-  for (const s of [-1, 1]) {
-    k.add(new THREE.CylinderGeometry(0.85, 1, 22, 12).translate(-2, 11, s * 9), sand);
-    for (const y of [6, 12, 18]) k.add(new THREE.CylinderGeometry(1.02, 1.02, 0.6, 12).translate(-2, y, s * 9), tile);
-    k.add(new THREE.SphereGeometry(1.1, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2).translate(-2, 22, s * 9), tile);
-  }
-}
-
 function chinar(k: Kit) {
   const h = rnd(1.6, 2.1);
   k.add(new THREE.CylinderGeometry(0.16, 0.26, h, 7).translate(0, h / 2, 0), '#8a7a66');
@@ -417,10 +338,10 @@ function stall(k: Kit) {
 }
 
 const BUILDERS: Record<string, (k: Kit) => void> = {
-  brick, glass: (k) => glass(k, false), aglass: (k) => glass(k, true), deco, taxi, hydrant,
-  tshop, ttower, pagoda, sakura, lantern, vending,
+  brick, glass: (k) => glass(k, false), aglass: (k) => glass(k, true), taxi, hydrant,
+  tshop, sakura, lantern, vending,
   haus, eiffel, cafe,
   amod, baiterek, khan,
-  sbuild, dome, chinar, stall,
+  sbuild, chinar, stall,
 };
 export const cityBuilder = (kind: string) => BUILDERS[kind];

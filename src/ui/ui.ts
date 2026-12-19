@@ -12,6 +12,7 @@ import type { SaveData } from '../save/store';
 import { fmtTime } from '../util';
 import type { Gfx } from '../world/look';
 import type { TimeOfDay } from '../world/stage';
+import { km, ROUTES, type RouteTracker } from '../world/routes';
 import { WORLDS } from '../world/worlds';
 import { COIN, heartSVG, LOCK, medalSVG, POWER_ICON, worldSVG } from './icons';
 
@@ -137,6 +138,18 @@ export class UI {
     if (sig !== this.powerSig) { this.powerSig = sig; $('pus').innerHTML = list.map(([k]) => `<div class="pu" data-k="${k}">${POWER_ICON[k]}<i></i></div>`).join(''); }
     for (const [k, f] of list) $('pus').querySelector<HTMLElement>(`[data-k=${k}] i`)!.style.width = Math.round(f * 100) + '%';
   }
+  /** Табличка маршрута: куда бежим, что впереди и сколько осталось */
+  route(t: RouteTracker | null) {
+    this.toggle('route', !!t);
+    if (!t) return;
+    const n = t.next(), r = t.route;
+    this.text('rTitle', `${r.title}${t.lap ? ` · круг ${t.lap + 1}` : ''}`);
+    this.text('rNext', n.name);
+    this.text('rLeft', n.left >= 1000 ? `${km(n.left)} км` : `${Math.max(0, Math.round(n.left / 10) * 10)} м`);
+    $('rBar').style.width = (t.progress * 100).toFixed(1) + '%';
+    const sig = r.theme;
+    if (this.cache.get('rMarks') !== sig) { this.cache.set('rMarks', sig); $('rMarks').innerHTML = t.marks.map((f) => `<s style="left:${(f * 100).toFixed(1)}%"></s>`).join(''); }
+  }
   hearts(r: Run) { this.cache.delete('clock'); $('hearts').innerHTML = r.opts.free ? '<span class="sub">режим тренировки</span>' : [0, 1, 2].map((i) => heartSVG(i < r.lives)).join(''); }
   playing(on: boolean, camera: boolean) { this.toggle('hud', on); this.toggle('stats', on && camera); this.toggle('top', false); }
   /** Обратный отсчёт хода вместо сердечек */
@@ -169,7 +182,9 @@ export class UI {
     $('worlds').innerHTML = WORLDS.map((w) => {
       const o = s.worlds.includes(w.id), sel = s.world === w.id;
       const note = sel ? 'Выбран' : o ? 'Нажми, чтобы выбрать' : `${COIN} ${w.price} — ${s.coins < w.price ? `не хватает ${w.price - s.coins}` : 'купить'}`;
-      return `<button class="world ${sel ? 'on' : ''}" data-w="${w.id}">${worldSVG(w)}<div><b>${w.name}</b><span>${note}</span></div></button>`;
+      const r = w.theme ? ROUTES[w.theme] : null, done = r ? s.routes[r.theme] ?? 0 : 0;
+      const street = r ? `<small>${r.title} · ${km(r.length)} км${done ? ' · пройден ✓' : ''}</small>` : '';
+      return `<button class="world ${sel ? 'on' : ''}" data-w="${w.id}">${worldSVG(w)}<div><b>${w.name}</b>${street}<span>${note}</span></div></button>`;
     }).join('');
   }
 
@@ -207,8 +222,9 @@ export class UI {
   nextIn(s: number) { this.text('btnNext', `Следующий игрок · ${s}`); }
 
   // ---------- конец забега ----------
-  over(r: Run, s: SaveData, earned: number, record: boolean) {
+  over(r: Run, s: SaveData, earned: number, record: boolean, route: RouteTracker | null = null) {
     const t = r.stats, cam = r.opts.camera;
+    const street: [string, string][] = route ? [[route.lap ? `${route.lap} ${route.lap === 1 ? 'раз' : 'раза'}` : `${km(route.pos)} из ${km(route.route.length)} км`, route.lap ? `${route.route.title} целиком` : route.route.title]] : [];
     $('overTitle').textContent = record ? 'Новый рекорд!' : 'Забег окончен';
     $('oScore').textContent = String(r.score);
     $('oEarn').innerHTML = `+${earned} ${COIN}`;
@@ -216,8 +232,8 @@ export class UI {
     const kcal = Math.round(t.jumps * 0.25 + t.squats * 0.35 + t.steps * 0.12 + (t.time / 60) * 3);
     $('oGrid').style.gridTemplateColumns = cam ? 'repeat(auto-fit,minmax(140px,1fr))' : '';
     $('oGrid').innerHTML = tiles(cam
-      ? [[t.jumps, r.opts.quiet ? 'руки вверх' : 'прыжков'], [t.squats, 'приседаний'], [t.steps, 'шагов в сторону'], [fmtTime(t.time), 'в движении'], ['≈ ' + kcal, 'ккал, примерно'], [Math.floor(r.dist) + ' м', `и ${r.coins} монет`]]
-      : [[Math.floor(r.dist) + ' м', 'пробежено'], [r.coins, 'монет'], [t.pu, 'бонусов'], [fmtTime(r.time), 'время']]);
+      ? [[t.jumps, r.opts.quiet ? 'руки вверх' : 'прыжков'], [t.squats, 'приседаний'], [t.steps, 'шагов в сторону'], [fmtTime(t.time), 'в движении'], ['≈ ' + kcal, 'ккал, примерно'], [Math.floor(r.dist) + ' м', `и ${r.coins} монет`], ...street]
+      : [[Math.floor(r.dist) + ' м', 'пробежено'], [r.coins, 'монет'], [t.pu, 'бонусов'], [fmtTime(r.time), 'время'], ...street]);
     $('oMis').innerHTML = r.done.length ? '<h3>Выполненные задания</h3>' + r.done.map((id) => missionById(id)!).map((m) => `<div class="mis"><div class="t"><span>${m.text}</span><em>+${m.reward} ${COIN}</em></div></div>`).join('') : '';
     $('oNote').textContent = cam ? 'Калории — грубая оценка по числу движений и времени, не медицинский расчёт.' : 'Без камеры упражнения не засчитываются. Включи камеру, чтобы выполнять задания на прыжки и приседы.';
     this.show('pOver');
