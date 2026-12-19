@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { pick, rnd } from '../util';
 import type { KindDef } from './decor';
+import { leafy } from './materials';
 import { SURF } from './surfaces';
 
 /**
@@ -242,7 +243,7 @@ function sakura(k: Kit) {
   const h = rnd(1.2, 1.6);
   k.add(new THREE.CylinderGeometry(0.1, 0.16, h, 6).translate(0, h / 2, 0), '#5a3d33');
   k.box(0.8, 0.22, 0.8, 0, 0.11, 0, '#e9dfd0');
-  for (const [x, y, z, r] of [[0, 0.7, 0, 0.85], [0.5, 0.35, 0.2, 0.6], [-0.45, 0.4, -0.2, 0.62], [0.05, 1.25, -0.1, 0.55]] as const) k.add(new THREE.IcosahedronGeometry(r, 1).translate(x, h + y, z), pick(['#ffb7cf', '#ffc9da', '#f7a2c0']), 1, SURF.leaves);
+  for (const [x, y, z, r] of [[0, 0.7, 0, 0.85], [0.5, 0.35, 0.2, 0.6], [-0.45, 0.4, -0.2, 0.62], [0.05, 1.25, -0.1, 0.55]] as const) k.add(leafy(r, x * 5 + z).translate(x, h + y, z), pick(['#ffb7cf', '#ffc9da', '#f7a2c0']), 1, SURF.leaves);
 }
 
 function lantern(k: Kit) {
@@ -404,7 +405,7 @@ function chinar(k: Kit) {
   const h = rnd(1.6, 2.1);
   k.add(new THREE.CylinderGeometry(0.16, 0.26, h, 7).translate(0, h / 2, 0), '#8a7a66');
   k.box(0.9, 0.22, 0.9, 0, 0.11, 0, '#e9dfd0');
-  for (const [x, y, z, r] of [[0, 0.8, 0, 1.15], [0.8, 0.4, 0.3, 0.8], [-0.75, 0.5, -0.3, 0.85], [0.1, 1.5, -0.1, 0.8], [0.3, 0.6, -0.8, 0.7]] as const) k.add(new THREE.IcosahedronGeometry(r, 1).translate(x, h + y, z), pick(['#2f8a3e', '#3a9a45', '#2a7a37']), 1, SURF.leaves);
+  for (const [x, y, z, r] of [[0, 0.8, 0, 1.15], [0.8, 0.4, 0.3, 0.8], [-0.75, 0.5, -0.3, 0.85], [0.1, 1.5, -0.1, 0.8], [0.3, 0.6, -0.8, 0.7]] as const) k.add(leafy(r, x * 3 + z * 7).translate(x, h + y, z), pick(['#2f8a3e', '#3a9a45', '#2a7a37']), 1, SURF.leaves);
 }
 
 function stall(k: Kit) {

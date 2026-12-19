@@ -141,7 +141,7 @@ export const cityClock = { uTime: { value: 0 }, uWind: { value: 1 } };
 
 /** Материал зданий и декора: цвет по вершинам, рельеф и блеск по метке поверхности */
 export function cityMaterial(o: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, ...o });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, ...o });
   const t = textures();
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, cityClock, { tBrick: { value: t.brick }, tStone: { value: t.stone }, tPlaster: { value: t.plaster }, tRoof: { value: t.roof } });

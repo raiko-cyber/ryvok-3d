@@ -31,6 +31,19 @@ export const glowTex = () => (glow ??= canvasTex(64, 64, (x) => {
   x.fillStyle = g; x.fillRect(0, 0, 64, 64);
 }));
 
+/** Пышная крона: сфера с бугристой поверхностью и плавными нормалями, а не гранёный многогранник */
+export function leafy(r: number, seed = 0): THREE.BufferGeometry {
+  const g = new THREE.SphereGeometry(r, 18, 14), p = g.attributes.position!, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const n = Math.sin(v.x * 9 + seed) * Math.cos(v.y * 8 - seed) * Math.sin(v.z * 10 + seed * 2) + 0.5 * Math.sin((v.x + v.z) * 17 + seed);
+    v.multiplyScalar(1 + n * 0.09);
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
 /** Красит геометрию в один цвет по вершинам — чтобы потом склеить детали в один меш.
  *  surf — вид поверхности для шейдера города (см. surfaces.ts): 0 — просто краска. */
 export function paint(geo: THREE.BufferGeometry, hex: string, surf = 0): THREE.BufferGeometry {

@@ -39,7 +39,8 @@ export class Scenery {
       x.fillStyle = g; x.fillRect(0, 0, w, h);
     });
     scene.background = this.sky;
-    scene.fog = new THREE.Fog(W.fog, 42, 125);
+    // Воздушная дымка: чем дальше, тем сильнее, без резкой границы
+    scene.fog = new THREE.FogExp2(W.fog, 0.0125);
 
     this.groundTex = canvasTex(256, 256, (x, w, h) => speckle(x, w, h, W.ground, W.speck, 2400, 3), true);
     this.groundTex.repeat.set(60, 24);

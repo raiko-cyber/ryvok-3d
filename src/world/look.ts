@@ -3,6 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import type { WorldDef } from './worlds';
 
@@ -78,6 +79,7 @@ export class Post {
     this.composer.addPass(this.gtao);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
+    this.composer.addPass(new ShaderPass(GRADE));
   }
 
   set ao(on: boolean) { this.gtao.enabled = on; }
@@ -96,6 +98,24 @@ export class Post {
 
   render() { this.composer.render(); }
 }
+
+/** Плёночная цветокоррекция: чуть больше контраста и насыщенности, мягкая виньетка по краям кадра */
+const GRADE = {
+  uniforms: { tDiffuse: { value: null } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `
+    uniform sampler2D tDiffuse; varying vec2 vUv;
+    void main() {
+      vec4 c = texture2D(tDiffuse, vUv);
+      vec3 x = c.rgb;
+      float l = dot(x, vec3(0.299, 0.587, 0.114));
+      x = mix(vec3(l), x, 1.08);
+      x = (x - 0.5) * 1.06 + 0.5;
+      vec2 d = vUv - 0.5;
+      x *= 1.0 - smoothstep(0.42, 0.85, length(d * vec2(1.15, 1.0))) * 0.32;
+      gl_FragColor = vec4(clamp(x, 0.0, 1.0), c.a);
+    }`,
+};
 
 /** Что выбрать на «Авто»: телефоны и слабые ноутбуки начинают без затенения углов */
 export function autoTier(): Tier {

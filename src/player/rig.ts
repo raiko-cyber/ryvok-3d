@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { canvasTex, mat } from '../world/materials';
 import type { Character } from './characters';
 
@@ -20,6 +21,12 @@ function shared(key: string, make: () => THREE.BufferGeometry) {
 const cyl = (a: number, b: number, h: number, n = 12) => shared(`c${a},${b},${h},${n}`, () => new THREE.CylinderGeometry(a, b, h, n));
 const ball = (r: number, w = 12, h = 9) => shared(`s${r},${w},${h}`, () => new THREE.SphereGeometry(r, w, h));
 const box = (a: number, b: number, c: number) => shared(`b${a},${b},${c}`, () => new THREE.BoxGeometry(a, b, c));
+/** Скруглённые части тела: руки и ноги без резких торцов */
+const capsule = (r: number, len: number) => shared(`k${r},${len}`, () => new THREE.CapsuleGeometry(r, len, 6, 14));
+const rounded = (a: number, b: number, c: number, r: number) => shared(`r${a},${b},${c},${r}`, () => new RoundedBoxGeometry(a, b, c, 3, r));
+/** Торс с талией, грудью и покатыми плечами */
+const torso = () => shared('torso', () => new THREE.LatheGeometry(
+  [[0.17, -0.28], [0.185, -0.2], [0.175, -0.08], [0.195, 0.06], [0.222, 0.18], [0.218, 0.24], [0.17, 0.28], [0.08, 0.3], [0, 0.305]].map(([x, y]) => new THREE.Vector2(x, y)), 24));
 const torus = (r: number, t: number, arc = Math.PI * 2) => shared(`t${r},${t},${arc}`, () => new THREE.TorusGeometry(r, t, 8, 24, arc));
 /** Часть сферы для волос; gap — вырез спереди под лицо */
 const cap = (r: number, theta: number, gap = false) => shared(`h${r},${theta},${gap}`, () =>
@@ -46,18 +53,18 @@ export function buildRig(c: Character): Rig {
   const legSkin = c.shorts ? skin : bottom;
   const legs = [-1, 1].map((s) => {
     const thigh = group(hips, s * 0.1, -0.05);
-    add(thigh, cyl(0.08, 0.066, 0.44, 10), c.outfit === 'skirt' ? skin : bottom, 0, -0.22);
+    add(thigh, capsule(0.074, 0.3), c.outfit === 'skirt' ? skin : bottom, 0, -0.22);
     const knee = group(thigh, 0, -0.44);
     add(knee, ball(0.059, 10, 8), legSkin);
-    add(knee, cyl(0.062, 0.048, 0.4, 10), legSkin, 0, -0.2);
+    add(knee, capsule(0.056, 0.29), legSkin, 0, -0.2);
     if (c.shorts) add(knee, cyl(0.054, 0.054, 0.08, 10), mat('#fff8ef'), 0, -0.36);
-    const foot = add(knee, box(0.13, 0.09, 0.27), shoe, 0, -0.43, -0.05);
+    const foot = add(knee, rounded(0.13, 0.1, 0.28, 0.04), shoe, 0, -0.43, -0.05);
     add(foot, box(0.135, 0.025, 0.28), mat(c.shoes === '#ff5a36' ? '#fff8ef' : '#ff5a36'), 0, -0.045);
     return { thigh, knee };
   });
 
   const chest = group(hips, 0, 0.08);
-  add(chest, cyl(0.22, 0.18, 0.56, 16), top, 0, 0.28).scale.z = 0.66;
+  add(chest, torso(), top, 0, 0.28).scale.z = 0.66;
   dress(c, chest, add, acc);
 
   const sleeve = c.outfit === 'tank' || c.outfit === 'jersey' ? skin : top;
@@ -65,9 +72,9 @@ export function buildRig(c: Character): Rig {
   const arms = [-1, 1].map((s) => {
     const shoulder = group(chest, s * 0.26, 0.5);
     add(shoulder, ball(0.075, 10, 8), c.outfit === 'tank' ? skin : top);
-    add(shoulder, cyl(0.065, 0.055, 0.3, 10), sleeve, 0, -0.15);
+    add(shoulder, capsule(0.06, 0.19), sleeve, 0, -0.15);
     const elbow = group(shoulder, 0, -0.3);
-    add(elbow, cyl(0.052, 0.046, 0.27, 10), forearm, 0, -0.135);
+    add(elbow, capsule(0.048, 0.18), forearm, 0, -0.135);
     add(elbow, ball(0.058, 10, 8), skin, 0, -0.3);
     return { shoulder, elbow };
   });
@@ -86,7 +93,7 @@ export function buildRig(c: Character): Rig {
       add(head, cyl(0.06, 0.06, 0.04, 14), bottom, s * 0.17, 0.14).rotation.z = Math.PI / 2;
     }
   } else {
-    add(head, ball(0.16, 20, 16), skin, 0, 0.12);
+    add(head, ball(0.16, 32, 24), skin, 0, 0.12);
     add(head, ball(0.022, 8, 6), skin, 0, 0.09, -0.16);
     for (const s of [-1, 1]) {
       add(head, ball(0.021, 8, 6), mat('#1b141d', { roughness: 0.3 }), s * 0.055, 0.13, -0.148);

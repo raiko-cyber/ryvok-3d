@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ROAD_W } from '../game/balance';
 import { pick, rnd } from '../util';
 import { BIG, CITY_KINDS, cityBuilder, type Theme } from './cities';
-import { paint } from './materials';
+import { leafy, paint } from './materials';
 import { cityMaterial, SURF } from './surfaces';
 import type { WorldDef } from './worlds';
 
@@ -69,7 +69,7 @@ function buildKind(kind: Kind, night: boolean): THREE.BufferGeometry {
     const c = pick(['#3fae5a', '#57bd4f']), h = rnd(1.1, 1.5);
     add(new THREE.CylinderGeometry(0.1, 0.15, h, 6).translate(0, h / 2, 0), '#8a5a3a');
     box(0.8, 0.22, 0.8, 0, 0.11, 0, '#e9dfd0');
-    for (const [x, y, z, r] of [[0, 0.75, 0, 0.82], [0.45, 0.35, 0.2, 0.58], [-0.42, 0.4, -0.2, 0.6], [0.05, 1.3, -0.1, 0.5]] as const) add(new THREE.IcosahedronGeometry(r, 1).translate(x, h + y, z), c, 1, SURF.leaves);
+    for (const [x, y, z, r] of [[0, 0.75, 0, 0.82], [0.45, 0.35, 0.2, 0.58], [-0.42, 0.4, -0.2, 0.6], [0.05, 1.3, -0.1, 0.5]] as const) add(leafy(r, x * 7 + z * 3).translate(x, h + y, z), c, 1, SURF.leaves);
     return finish(parts);
   }
   if (kind === 'bench') {
@@ -144,9 +144,8 @@ export function landmark(kind: string, night: boolean, fog: string, haze: number
   return new THREE.Mesh(g, cityMaterial({ fog: false }));
 }
 function finish(parts: THREE.BufferGeometry[]) {
-  const merged = mergeGeometries(parts)!;
-  merged.computeVertexNormals();
-  return merged;
+  // нормали берём у самих деталей: шары и цилиндры остаются гладкими, а коробки — с чёткими гранями
+  return mergeGeometries(parts)!;
 }
 
 type Box = (w: number, h: number, d: number, x: number, y: number, z: number, c: string, glow?: number, surf?: number) => void;
