@@ -6,7 +6,12 @@ const HEAVY_FILES = __HEAVY_FILES__;
 const isHeavy = (url) => /\/(wasm|models)\//.test(new URL(url).pathname);
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(SHELL_FILES.map((u) => new Request(u, { cache: 'reload' })))));
+  e.waitUntil((async () => {
+    const c = await caches.open(SHELL);
+    await c.addAll(SHELL_FILES.map((u) => new Request(u, { cache: 'reload' })));
+    // Новая версия включается сразу, не дожидаясь, пока закроют все вкладки с игрой
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', (e) => {
@@ -25,12 +30,29 @@ self.addEventListener('message', (e) => {
   })());
 });
 
+/** Страницу игры берём из сети (так всегда видна свежая версия), а без интернета — из кеша */
+async function page(e) {
+  const cached = () => caches.match('./index.html', { ignoreSearch: true });
+  const net = fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }).then((res) => {
+    if (res.ok) { const copy = res.clone(); e.waitUntil(caches.open(SHELL).then((c) => c.put('./index.html', copy))); }
+    return res;
+  });
+  // на очень медленном интернете через 4 секунды показываем сохранённую версию
+  const slow = new Promise((r) => setTimeout(r, 4000)).then(cached);
+  try {
+    const first = await Promise.race([net, slow]);
+    return first ?? (await net);
+  } catch {
+    return (await cached()) ?? Response.error();
+  }
+}
+
 self.addEventListener('fetch', (e) => {
   const { request } = e;
   if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return;
+  if (request.mode === 'navigate') { e.respondWith(page(e)); return; }
   e.respondWith((async () => {
-    const key = request.mode === 'navigate' ? './index.html' : request;
-    const hit = await caches.match(key, { ignoreSearch: true });
+    const hit = await caches.match(request, { ignoreSearch: true });
     if (hit) return hit;
     const res = await fetch(request);
     if (res.status === 200 && isHeavy(request.url)) {

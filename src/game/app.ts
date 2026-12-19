@@ -133,7 +133,11 @@ export class App {
       this.finalize();
       this.fail('Камера отключилась. Проверь провод и попробуй снова. Монеты за забег сохранены.');
     };
-    setupPwa((can) => ui.toggle('btnInstall', can));
+    // Новая версия: в меню перезагружаемся сразу, а посреди забега — когда игрок вернётся в меню
+    setupPwa((can) => ui.toggle('btnInstall', can), () => {
+      if (['boot', 'menu', 'daily', 'shop', 'rewards'].includes(this.state)) location.reload();
+      else this.updateReady = true;
+    });
   }
   private settingsChanged() {
     this.store.commit(); this.ui.settings(this.s); this.audio.apply();
@@ -148,8 +152,11 @@ export class App {
   }
 
   // ==================== экраны ====================
+  /** Вышла новая версия игры, ждём возвращения в меню */
+  private updateReady = false;
   private toMenu() {
     this.stopCount(); this.finalize(); this.closeCamera(); this.party = false;
+    if (this.updateReady) { location.reload(); return; } // забег уже сохранён
     this.state = 'menu';
     this.run = this.newRun();
     this.player.setCharacter(this.s.char);
